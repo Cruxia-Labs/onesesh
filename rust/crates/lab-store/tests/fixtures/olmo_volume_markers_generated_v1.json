@@ -1,0 +1,195 @@
+{
+  "both": {
+    "grants": {
+      "publication": {
+        "challenge": "2222222222222222222222222222222222222222222222222222222222222222",
+        "content_sha256": "7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+        "role": "publication",
+        "volume_id": "vo-mbOLbUsq6xZI8Z17leEi8p"
+      },
+      "scratch": {
+        "challenge": "1111111111111111111111111111111111111111111111111111111111111111",
+        "content_sha256": "1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+        "role": "scratch",
+        "volume_id": "vo-h14q72ZmJsrI6Hop2AX2jJ"
+      }
+    },
+    "roles": {
+      "publication": {
+        "commit_acknowledged": true,
+        "foreign": {
+          "grpc_status": "NOT_FOUND",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+          "request_sha256": "85c5dd076d81177590d09e24be3ac76582e9d616df349140a21771c2e80ab3bb",
+          "state": "absent",
+          "volume_id": "vo-mbOLbUsq6xZI8Z17leEi8p"
+        },
+        "intent_recorded": true,
+        "own": {
+          "content_sha256": "7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+          "request_sha256": "747d32068f55e17b49ca8e8446a0959d98f41a5d32266464cbe65c7d794bb5ec",
+          "response_sha256": "eb0f98d1a939b1725681da59113113b7baf04e15e2fff0b9b8444985a748a163",
+          "size_bytes": 122,
+          "state": "present",
+          "volume_id": "vo-mbOLbUsq6xZI8Z17leEi8p"
+        }
+      },
+      "scratch": {
+        "commit_acknowledged": true,
+        "foreign": {
+          "grpc_status": "NOT_FOUND",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+          "request_sha256": "9cc29c55cf9846bc444b223d9d23def6b951b1ccc479a1ec58ed7687213febfb",
+          "state": "absent",
+          "volume_id": "vo-h14q72ZmJsrI6Hop2AX2jJ"
+        },
+        "intent_recorded": true,
+        "own": {
+          "content_sha256": "1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+          "request_sha256": "7f7b13d50c5963519b757c5b0dbac6e1e770860fe9e4b407440e1d9d153e2d38",
+          "response_sha256": "dda58545d8e28d592c70c2ea7151895f7745552b4793d062d015a66b346bac1e",
+          "size_bytes": 118,
+          "state": "present",
+          "volume_id": "vo-h14q72ZmJsrI6Hop2AX2jJ"
+        }
+      }
+    },
+    "schema": "olmo-volume-marker-readback/1",
+    "selection_sha256": "28cafed7897dc65a02703fd0b28d1e94c751637baea17363d5c9aab15a349ad4",
+    "state": "both_verified",
+    "workspace_id_sha256": "1cfc6fc14f3c9d3096b3fb9eae6bb3ed6781c4c4fdf7c7c5f98aa11f53c277b7"
+  },
+  "description": "Generated SDK 1.4.2 in-memory HTTP/2 file service and object store. Enrollment uses the fixed schema, volume IDs and workspace digest; no real account or volume contacted.",
+  "missing_scratch": {
+    "grants": null,
+    "roles": {
+      "publication": {
+        "commit_acknowledged": true,
+        "foreign": {
+          "grpc_status": "NOT_FOUND",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+          "request_sha256": "85c5dd076d81177590d09e24be3ac76582e9d616df349140a21771c2e80ab3bb",
+          "state": "absent",
+          "volume_id": "vo-mbOLbUsq6xZI8Z17leEi8p"
+        },
+        "intent_recorded": true,
+        "own": {
+          "content_sha256": "7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+          "request_sha256": "747d32068f55e17b49ca8e8446a0959d98f41a5d32266464cbe65c7d794bb5ec",
+          "response_sha256": "eb0f98d1a939b1725681da59113113b7baf04e15e2fff0b9b8444985a748a163",
+          "size_bytes": 122,
+          "state": "present",
+          "volume_id": "vo-mbOLbUsq6xZI8Z17leEi8p"
+        }
+      },
+      "scratch": {
+        "commit_acknowledged": true,
+        "foreign": {
+          "grpc_status": "NOT_FOUND",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+          "request_sha256": "9cc29c55cf9846bc444b223d9d23def6b951b1ccc479a1ec58ed7687213febfb",
+          "state": "absent",
+          "volume_id": "vo-h14q72ZmJsrI6Hop2AX2jJ"
+        },
+        "intent_recorded": true,
+        "own": {
+          "grpc_status": "NOT_FOUND",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+          "request_sha256": "7f7b13d50c5963519b757c5b0dbac6e1e770860fe9e4b407440e1d9d153e2d38",
+          "state": "absent",
+          "volume_id": "vo-h14q72ZmJsrI6Hop2AX2jJ"
+        }
+      }
+    },
+    "schema": "olmo-volume-marker-readback/1",
+    "selection_sha256": "28cafed7897dc65a02703fd0b28d1e94c751637baea17363d5c9aab15a349ad4",
+    "state": "incomplete",
+    "workspace_id_sha256": "1cfc6fc14f3c9d3096b3fb9eae6bb3ed6781c4c4fdf7c7c5f98aa11f53c277b7"
+  },
+  "partial": {
+    "grants": null,
+    "roles": {
+      "publication": {
+        "commit_acknowledged": false,
+        "foreign": {
+          "grpc_status": "NOT_FOUND",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+          "request_sha256": "85c5dd076d81177590d09e24be3ac76582e9d616df349140a21771c2e80ab3bb",
+          "state": "absent",
+          "volume_id": "vo-mbOLbUsq6xZI8Z17leEi8p"
+        },
+        "intent_recorded": false,
+        "own": {
+          "grpc_status": "NOT_FOUND",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+          "request_sha256": "747d32068f55e17b49ca8e8446a0959d98f41a5d32266464cbe65c7d794bb5ec",
+          "state": "absent",
+          "volume_id": "vo-mbOLbUsq6xZI8Z17leEi8p"
+        }
+      },
+      "scratch": {
+        "commit_acknowledged": true,
+        "foreign": {
+          "grpc_status": "NOT_FOUND",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+          "request_sha256": "9cc29c55cf9846bc444b223d9d23def6b951b1ccc479a1ec58ed7687213febfb",
+          "state": "absent",
+          "volume_id": "vo-h14q72ZmJsrI6Hop2AX2jJ"
+        },
+        "intent_recorded": true,
+        "own": {
+          "content_sha256": "1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+          "method": "VolumeGetFile2",
+          "path": "/olmo-root-v2-1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+          "request_sha256": "7f7b13d50c5963519b757c5b0dbac6e1e770860fe9e4b407440e1d9d153e2d38",
+          "response_sha256": "dda58545d8e28d592c70c2ea7151895f7745552b4793d062d015a66b346bac1e",
+          "size_bytes": 118,
+          "state": "present",
+          "volume_id": "vo-h14q72ZmJsrI6Hop2AX2jJ"
+        }
+      }
+    },
+    "schema": "olmo-volume-marker-readback/1",
+    "selection_sha256": "28cafed7897dc65a02703fd0b28d1e94c751637baea17363d5c9aab15a349ad4",
+    "state": "incomplete",
+    "workspace_id_sha256": "1cfc6fc14f3c9d3096b3fb9eae6bb3ed6781c4c4fdf7c7c5f98aa11f53c277b7"
+  },
+  "requests": {
+    "publication": "543304c438ffd76a6cb86d1b9e4f475c843871f7bad8393ea4f31720a195993a",
+    "scratch": "6b1a19ae87349e2129d056d0d41fed521048f27928f6157f2b8e7bd6b9577d0c"
+  },
+  "selection": {
+    "disallow_overwrite_existing_files": true,
+    "markers": {
+      "publication": {
+        "challenge": "2222222222222222222222222222222222222222222222222222222222222222",
+        "content_sha256": "7b2f1c6c49121cccc797d7b931a91c9492c1b079e6ca4175cc0b493b9c4e6c2e",
+        "role": "publication",
+        "volume_id": "vo-mbOLbUsq6xZI8Z17leEi8p"
+      },
+      "scratch": {
+        "challenge": "1111111111111111111111111111111111111111111111111111111111111111",
+        "content_sha256": "1cd56bf90e536ac049fd52d81aa7f6748b8fef9951e3515b8e371d590ff3e215",
+        "role": "scratch",
+        "volume_id": "vo-h14q72ZmJsrI6Hop2AX2jJ"
+      }
+    },
+    "schema": "olmo-volume-role-marker-selection/1",
+    "workspace_id_sha256": "1cfc6fc14f3c9d3096b3fb9eae6bb3ed6781c4c4fdf7c7c5f98aa11f53c277b7"
+  },
+  "selection_sha256": "28cafed7897dc65a02703fd0b28d1e94c751637baea17363d5c9aab15a349ad4"
+}

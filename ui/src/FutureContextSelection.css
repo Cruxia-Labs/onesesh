@@ -1,0 +1,14 @@
+.future-context {
+  border-top: 1px solid var(--rule);
+  margin-top: 18px;
+  padding-top: 16px;
+  max-width: 78ch;
+}
+.future-context p { margin-top: 8px; }
+.future-context fieldset { min-width: 0; margin: 14px 0 0; padding: 12px; border: 1px solid var(--rule); }
+.future-context ul { padding-left: 20px; }
+.future-context li { margin: 12px 0; }
+.future-context label { display: block; }
+.future-context label span { display: block; overflow-wrap: anywhere; }
+.future-context select { width: 100%; margin-top: 6px; }
+.future-context-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }

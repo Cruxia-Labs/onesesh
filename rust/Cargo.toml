@@ -1,0 +1,30 @@
+[workspace]
+members = ["crates/sagrada-core", "crates/lab-core", "crates/lab-store", "crates/labd", "crates/sagrada-lab", "crates/sagrada-lab-cli", "crates/lab-accounting", "crates/lab-artifacts", "crates/lab-context"]
+resolver = "2"
+
+[workspace.package]
+version = "0.27.0-alpha.1"
+edition = "2021"
+rust-version = "1.93"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["raw_value"] }
+sha2 = "0.10"
+thiserror = "2.0"
+rusqlite = { version = "=0.41.0", features = ["bundled", "backup"] }
+axum = "=0.8.9"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+fs2 = "0.4"
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+subtle = "2.6"
+libc = "0.2"
+base64 = "=0.22.1"
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+hyper = { version = "=1.12.0", features = ["server", "http1"] }
+hyper-util = { version = "=0.1.21", features = ["tokio", "service"] }
+http-body = "=1.1.0"
+

@@ -1,0 +1,1 @@
+{"content":"I will inspect the generated evidence.","role":"assistant","tool_calls":[{"function":{"arguments":"{\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"threshold\":0.125}","name":"evidence_lookup"},"id":"call_fixture","type":"function"}]}

@@ -1,0 +1,1 @@
+{"content":[{"text":"I will inspect the generated evidence.","type":"text"},{"id":"call_fixture","input":{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","threshold":0.125},"name":"evidence_lookup","type":"tool_use"}],"role":"assistant"}

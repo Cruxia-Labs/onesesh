@@ -1,0 +1,30 @@
+{
+  "effect": {
+    "authority_generation": "gen",
+    "execution_id": "exec",
+    "attempt_id": "attempt",
+    "worker_id": "worker",
+    "claim_command_id": "claim",
+    "claim_head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "consumption_command_id": "consume"
+  },
+  "deployment": {
+    "schema": "olmo-gpu-probe-deployment/1",
+    "request_sha256": "450f3416298f79e50b66a90ae959a6898ddfabbcb8154faa36c0102ecabf7e6d",
+    "workspace_id": "ac-generated",
+    "app_id": "ap-generated",
+    "image_id": "im-generated",
+    "image_manifest_sha256": "8839d8a3297580f5c30801690ba701256e8fed2b7198eb6016b4ff1466ece69d",
+    "worker_release_sha256": "4d5a0b40353128cdee56952b49b18a4228d7ab9c8df08d1aa5ed7c5ecefdb2ef",
+    "volumes": {
+      "assets": "vo-rUknypf0Im1OWVqfFfZY5w",
+      "scratch": "vo-h14q72ZmJsrI6Hop2AX2jJ",
+      "publication": "vo-mbOLbUsq6xZI8Z17leEi8p"
+    },
+    "gpu": "L40S",
+    "cpu_milli": 1000,
+    "memory_mib": 4096,
+    "timeout_seconds": 120,
+    "reservation_nano_usd": 123
+  }
+}

@@ -1,0 +1,28 @@
+.return-view { color: var(--ink, #203047); background: var(--paper, #f6f8fb); border-top: 1px solid var(--rule, #cad3df); padding: 24px; font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif; }
+.return-view h2 { font-size: 17px; font-weight: 650; margin: 0 0 8px; }
+.return-view h3 { font-size: 16px; font-weight: 650; margin: 0 0 10px; }
+.return-view h4 { font-size: 14px; font-weight: 650; margin: 0 0 6px; }
+.return-view p { max-width: 75ch; line-height: 1.6; margin: 8px 0 12px; overflow-wrap: anywhere; }
+.return-view .return-view-note { color: #4b5d73; font-size: 13px; }
+.return-view-question { font-size: 16px; }
+.return-view-interval { display: flex; flex-wrap: wrap; gap: 12px 36px; margin: 18px 0 10px; border-left: 3px solid var(--teal, #006f78); padding-left: 14px; }
+.return-view-interval p { margin: 0; }
+.return-view-interval span, .return-view-interval strong { display: block; font-size: 13px; }
+.return-view-interval strong { font-size: 15px; font-weight: 600; }
+.return-view details { font-size: 13px; margin-top: 12px; overflow-wrap: anywhere; }
+.return-view summary { cursor: pointer; width: fit-content; max-width: 100%; }
+.return-view details h3 { font-size: 14px; margin: 16px 0 8px; }
+.return-view-changes, .return-view-current { margin-top: 24px; }
+.return-view-current { border-top: 1px solid var(--rule, #cad3df); padding-top: 20px; }
+.return-view-rows { list-style: none; padding: 0; margin: 0; }
+.return-view-row { border-bottom: 1px solid var(--rule, #cad3df); padding: 14px 0 16px; }
+.return-view-sources { display: grid; grid-template-columns: minmax(100px, .6fr) minmax(0, 2fr); gap: 6px 16px; font-size: 13px; max-width: 80ch; }
+.return-view-sources dt { color: #4b5d73; }
+.return-view-sources dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.return-view .return-view-caution { color: var(--amber, #986316); font-size: 13px; }
+.return-view-reference { font-size: 12px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.return-view-plan { margin: 18px 0; }
+.return-view pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; max-height: 28rem; overflow-y: auto; padding: 12px; border: 1px solid var(--rule, #cad3df); background: white; }
+.return-view :is(summary, pre):focus-visible { outline: 3px solid var(--teal, #006f78); outline-offset: 3px; }
+@media (max-width: 480px) { .return-view { padding: 16px; } .return-view-sources { grid-template-columns: 1fr; gap: 3px; } .return-view-sources dd { margin-bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) { .return-view *, .return-view *::before, .return-view *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

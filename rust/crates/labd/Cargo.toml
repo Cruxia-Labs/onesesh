@@ -1,0 +1,43 @@
+[package]
+name = "labd"
+default-run = "labd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+episode-test-fixtures = ["lab-store/episode-test-fixtures"]
+default = []
+olmo-probe-rehearsal = ["lab-store/olmo-probe-rehearsal"]
+activation-test-fixtures = ["lab-store/activation-test-fixtures"]
+
+[dependencies]
+sagrada-lab = { path = "../sagrada-lab" }
+lab-core = { path = "../lab-core" }
+lab-store = { path = "../lab-store" }
+lab-artifacts = { path = "../lab-artifacts" }
+axum.workspace = true
+tokio = { workspace = true, features = ["sync", "time", "io-util"] }
+tokio-rustls.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+libc.workspace = true
+base64.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tempfile.workspace = true
+tower.workspace = true
+http-body-util.workspace = true
+
+[[bin]]
+name = "olmo-report-fixture"
+path = "src/bin/olmo_report_fixture.rs"
+required-features = ["olmo-probe-rehearsal"]

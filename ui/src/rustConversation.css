@@ -1,0 +1,120 @@
+/* Existing Miriel-derived typography and palette, scoped to this separate entrypoint. */
+.rust-conversation { min-height: 100vh; }
+.rust-conversation p { max-width: 76ch; }
+.rust-conversation label { font-weight: 600; }
+.rust-conversation h2, .rust-conversation dd { overflow-wrap: anywhere; }
+.rust-conversation summary { cursor: pointer; font-weight: 600; }
+.rust-conversation details p, .rust-conversation details button { margin-top: 10px; }
+.rust-conversation dl { margin-block: 12px; }
+.rust-conversation dt { color: #526177; font-size: 12px; }
+.rust-conversation dd { margin: 0 0 8px; }
+.rust-conversation pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; background: white; border: 1px solid var(--rule); padding: 12px; }
+.rc-workspace { display: grid; grid-template-columns: 270px minmax(0, 1fr); border-top: 1px solid var(--rule); min-height: calc(100vh - 90px); }
+.rc-sidebar { padding: 26px 24px; border-right: 1px solid var(--rule); }
+.rc-stack { display: flex; flex-direction: column; gap: 12px; }
+.rc-stack input, .rc-stack textarea { width: 100%; }
+.rc-sidebar textarea { font: inherit; resize: vertical; }
+.rc-sidebar details { border-top: 1px solid var(--rule); padding-top: 14px; }
+.rc-main { min-width: 0; width: 100%; max-width: 1060px; margin-inline: auto; padding: 22px 40px 42px; }
+.rc-purpose { padding-bottom: 20px; color: #526177; }
+.rc-muted { font-size: 12px; color: #526177; }
+.rc-error, .rc-notice { padding: 12px 14px; margin-bottom: 18px; border-left: 3px solid var(--teal); background: #edf5f6; }
+.rc-error { color: #90372f; background: #fff4f1; border-color: #90372f; }
+.rc-pending { padding: 18px; border: 1px solid #a88b56; background: #faf7ef; margin-bottom: 24px; }
+.rc-pending > p, .rc-pending > button, .rc-pending > details { margin-top: 12px; }
+.rc-session-heading { display: flex; gap: 16px; justify-content: space-between; align-items: center; padding-block: 4px 16px; border-bottom: 1px solid var(--rule); }
+.rc-transcript { list-style: none; margin: 0; padding: 0; }
+.rc-transcript li { padding-block: 24px; border-bottom: 1px solid var(--rule); }
+.rc-transcript article > header { display: flex; justify-content: space-between; gap: 16px; font-weight: 600; }
+.rc-message-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; margin-top: 12px; }
+.rc-transcript details { color: #526177; font-size: 12px; margin-top: 12px; overflow-wrap: anywhere; }
+.rc-empty { padding-block: 32px; color: #526177; }
+.rc-more { margin-top: 20px; }
+.rc-count { margin-block: 14px 24px; }
+.rc-topic-palette { margin-block: 16px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.rc-topic-palette summary { cursor: pointer; }
+.rc-topic-palette :is(p, form, details, select, .rc-controls, .rc-topic-swatches) { margin-block: 8px; }
+.rc-topic-palette :is(label, select, input) { display: block; }
+.rc-topic-palette :is(select, input) { max-width: 100%; padding: 6px; font: inherit; }
+.rc-topic-palette :is(code, p, li) { overflow-wrap: anywhere; }
+.rc-topic-swatches { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; }
+.rc-topic-swatches button { color: var(--ink); border-radius: 16px 8px 16px 8px; }
+.rc-topic-swatches [data-color="0"] { background: #dcebe6; }
+.rc-topic-swatches [data-color="1"] { background: #dfe7f2; }
+.rc-topic-swatches [data-color="2"] { background: #e8e2ee; }
+.rc-topic-swatches [data-color="3"] { background: #eee8d6; }
+.rc-topic-swatches [aria-pressed="true"] { outline: 2px solid var(--ink); }
+.rc-director-evidence dd { margin: 0 0 6px; overflow-wrap: anywhere; }
+.rc-composer { border-top: 2px solid var(--teal); padding-top: 18px; }
+.rc-composer label { display: block; margin-bottom: 9px; }
+.rc-composer textarea { font: inherit; color: var(--ink); line-height: 1.6; width: 100%; resize: vertical; min-height: 130px; padding: 12px; background: white; border: 1px solid var(--control-boundary); border-radius: 4px; }
+.rc-composer textarea:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.rc-composer textarea:disabled { background: #eff2f6; }
+.rc-compose-actions { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-block: 12px; }
+.rc-compose-actions button { color: white; background: var(--teal); border-color: var(--teal); }
+.rc-compose-actions button:hover:not(:disabled) { color: var(--ink); }
+.rc-message-select { display: flex; align-items: center; gap: 9px; margin-top: 15px; font-size: 12px; overflow-wrap: anywhere; }
+.rc-message-select input { width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--teal); }
+.rc-preparation { border-top: 2px solid var(--teal); margin-top: 32px; padding-top: 24px; }
+.rc-preparation > p, .rc-preparation > form, .rc-preparation > details, .rc-preparation > h3 { margin-top: 14px; }
+.rc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rc-controls input { flex: 1; min-width: 150px; }
+.rc-create-investigation { border-bottom: 1px solid var(--rule); padding-bottom: 18px; }
+.rc-create-investigation label { display: block; margin-block: 16px 8px; }
+.rc-create-investigation textarea { width: 100%; min-height: 90px; padding: 12px; font: inherit; color: var(--ink); border: 1px solid var(--control-boundary); }
+.rc-open-investigation { margin-block: 24px; padding-left: 16px; border-left: 3px solid var(--teal); }
+.rc-open-investigation > :is(p, button, h4, details, form) { margin-top: 12px; }
+.rc-open-investigation code { overflow-wrap: anywhere; }
+.rc-capture > :is(button, dl, p, details) { margin-block: 10px; }
+.rc-capture ul { padding-inline-start: 20px; }
+.rc-open-investigation textarea { width: 100%; padding: 12px; font: inherit; color: var(--ink); border: 1px solid var(--control-boundary); resize: vertical; }
+.rc-episode-progress { margin-block: 20px; padding-block: 16px; border-block: 1px solid var(--rule); }
+.rc-episode-progress > :is(p, h4, button) { margin-top: 12px; }
+.rc-progress-items { list-style: none; padding: 0; }
+.rc-progress-items > li { padding-block: 14px; border-bottom: 1px solid var(--rule); }
+.rc-progress-items h5 { font-size: 14px; overflow-wrap: anywhere; }
+.rc-record-history { margin-block: 20px; padding-block: 16px; border-block: 1px solid var(--rule); }
+.rc-record-history :is(button, details, h5, p) { margin-block: 8px; }
+.rc-record-history :is(button, h5) { overflow-wrap: anywhere; max-width: 100%; }
+.rc-record-list { padding: 0; list-style: none; }
+.rc-record-list small { display: block; }
+.rc-adapter-comparison { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rc-adapter-comparison :is(caption, th, td) { text-align: left; overflow-wrap: anywhere; }
+.rc-adapter-comparison :is(th, td) { padding: .45rem; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.rc-adapter-comparison code { white-space: pre-wrap; }
+.rc-adapter-comparison small { display: block; }
+.rc-record-list button[aria-pressed="true"] { border-color: var(--teal); box-shadow: inset 3px 0 var(--teal); }
+.rc-record-history pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24em; overflow-y: auto; }
+.rc-progress-accounting { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+.rc-progress-accounting dd { margin: 0; }
+.rc-olmo-setup { margin-block: 16px; border-block: 1px solid var(--rule); padding-block: 12px; }
+.rc-olmo-setup > summary { cursor: pointer; font-weight: 600; }
+.rc-olmo-setup > :is(p,h3,button) { margin-top: 12px; }
+.rc-setup-table { max-width: 100%; overflow-x: auto; margin-block: 16px; }
+.rc-setup-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rc-setup-table caption { text-align: left; font-weight: 600; margin-bottom: 6px; }
+.rc-setup-table :is(th,td) { padding: 7px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.rc-setup-table small { display: block; }
+.rc-preparation-fields { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(180px, 1fr); align-items: center; gap: 12px 20px; margin-block: 18px; }
+.rc-preparation-fields input, .rc-preparation-fields select { width: 100%; min-width: 0; font: inherit; padding: 9px; color: var(--ink); background: white; border: 1px solid var(--control-boundary); }
+.rc-selection-order { padding-left: 24px; overflow-wrap: anywhere; }
+.rc-saved-context { margin-top: 28px; border-top: 1px solid var(--rule); padding-top: 18px; }
+.rc-unsent { color: var(--teal); font-weight: 600; margin-bottom: 12px; }
+.rc-investigation-list {list-style: none; padding: 0; margin: 0;}
+.rc-investigation-list li {display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--rule);}
+.rc-investigation-list button {text-align: left; overflow-wrap: anywhere; white-space: pre-wrap;}
+.rc-investigation-list small {color: var(--muted); overflow-wrap: anywhere;}
+.rc-preparation :is(input, textarea, select):focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .rc-workspace { grid-template-columns: 1fr; }
+  .rc-sidebar { padding: 22px; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .rc-main { padding: 22px; }
+  .rc-sidebar .rc-stack { max-width: 520px; }
+}
+@media (max-width: 440px) {
+  .rust-conversation .app-header { padding: 20px 16px; align-items: start; }
+  .rc-sidebar, .rc-main { padding-inline: 16px; }
+  .rc-session-heading { flex-wrap: wrap; }
+  .rc-compose-actions { align-items: start; flex-direction: column; }
+  .rc-preparation-fields { grid-template-columns: 1fr; }
+}

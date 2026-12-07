@@ -1,0 +1,10 @@
+{
+  "profile": "generated_collector4_cross_language_fixture_v1",
+  "source_files": {
+    "research-lab/tests/test_fixed_tiny_collector_v3.py": "fa67ac7fb90a57092fabeace80f2d7b5b7a5ed761cfb1c602d4197a8ceb7640a",
+    "research-lab/deploy/fixed_tiny_collector_v3/contracts.py": "2a1f663db220a9b71e529f83e262122726018acba3d022b3d16525fd922ba119"
+  },
+  "fixture_sha256": "be2768c1b0f5fcd03f8c58d3f3ded5a6d47a8244293e182571201fb5073de605",
+  "fixture_bytes": 22016,
+  "observations": "Synthetic no-instance service/package matched; exact image environment mismatch; no acquisition, freshness, authority or live qualification. Installed-window safe metadata generated with unknown writer/backup scope and current-at-capture status; private body never included."
+}

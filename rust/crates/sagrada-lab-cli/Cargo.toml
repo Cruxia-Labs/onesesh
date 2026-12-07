@@ -1,0 +1,22 @@
+[package]
+name = "sagrada-lab-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Independent bounded client for the versioned Sagrada scientific interface"
+
+[[bin]]
+name = "sagrada-lab"
+path = "src/main.rs"
+
+[dependencies]
+sagrada-lab = { path = "../sagrada-lab" }
+serde_json.workspace = true
+tempfile.workspace = true
+libc.workspace = true
+
+[dev-dependencies]
+sagrada-core = { path = "../sagrada-core", default-features = false }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = "1"

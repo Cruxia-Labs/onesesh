@@ -1,0 +1,195 @@
+{
+  "normalized_report": {
+    "continuation_sha256": "f02dc9325ad5831c49a93bea8affca76d56013c8a3f4772080189e98cb61ba45",
+    "error_code": null,
+    "finish_reason": "tool_calls",
+    "outcome": "completed",
+    "provider_request_id": "generated-kimi-matched-request",
+    "request_sha256": "988fa3c3a4729eec2c66435b08a4b38963e9a06030f589723623b76d360591ac",
+    "requested_model": "moonshotai/kimi-k3",
+    "response_sha256": "1ccf3e4455dd4cd7bdf18e6d6cb8064c6ce5508bd9565415afcba28252a2e3e2",
+    "response_status": 200,
+    "returned_model": "moonshotai/kimi-k3",
+    "route": "openrouter_inferencenet",
+    "schema_version": 1,
+    "text": "Visible request",
+    "tool_calls": [
+      {
+        "arguments": {
+          "grant_id": "evidence"
+        },
+        "id": "read-one",
+        "name": "evidence_lookup"
+      },
+      {
+        "arguments": {
+          "attempt_id": "attempt",
+          "collection_id": "collection",
+          "execution_id": "experiment"
+        },
+        "id": "read-two",
+        "name": "experiment_result"
+      }
+    ],
+    "usage": {
+      "completion_tokens": 33,
+      "prompt_tokens": 175
+    }
+  },
+  "private_continuation": {
+    "content": "Visible request",
+    "reasoning": "PRIVATE_THINKING",
+    "reasoning_details": [
+      {
+        "data": "PRIVATE_SIGNATURE",
+        "type": "reasoning.encrypted"
+      }
+    ],
+    "role": "assistant",
+    "tool_calls": [
+      {
+        "function": {
+          "arguments": "{\"grant_id\":\"evidence\"}",
+          "name": "evidence_lookup"
+        },
+        "id": "read-one",
+        "type": "function"
+      },
+      {
+        "function": {
+          "arguments": "{\"attempt_id\":\"attempt\",\"collection_id\":\"collection\",\"execution_id\":\"experiment\"}",
+          "name": "experiment_result"
+        },
+        "id": "read-two",
+        "type": "function"
+      }
+    ]
+  },
+  "request": {
+    "max_tokens": 512,
+    "messages": [
+      {
+        "content": "Original system instruction",
+        "role": "system"
+      },
+      {
+        "content": "Original question and admitted context",
+        "role": "user"
+      }
+    ],
+    "model": "moonshotai/kimi-k3",
+    "provider": {
+      "allow_fallbacks": false,
+      "data_collection": "deny",
+      "only": [
+        "InferenceNet"
+      ],
+      "require_parameters": true
+    },
+    "stream": false,
+    "tools": [
+      {
+        "function": {
+          "description": "Read the complete permitted content of one explicitly granted evidence artifact. No private continuation, checkpoint or confirmation bytes.",
+          "name": "evidence_lookup",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "grant_id": {
+                "enum": [
+                  "evidence"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "grant_id"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      },
+      {
+        "function": {
+          "description": "Read complete permitted outputs of an explicitly scoped existing experiment. This does not submit, retry or authorize an experiment.",
+          "name": "experiment_result",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "attempt_id": {
+                "type": "string"
+              },
+              "collection_id": {
+                "type": "string"
+              },
+              "execution_id": {
+                "enum": [
+                  "experiment"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "execution_id",
+              "attempt_id",
+              "collection_id"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "function"
+      }
+    ]
+  },
+  "transport": {
+    "body": {
+      "choices": [
+        {
+          "finish_reason": "tool_calls",
+          "index": 0,
+          "message": {
+            "content": "Visible request",
+            "reasoning": "PRIVATE_THINKING",
+            "reasoning_details": [
+              {
+                "data": "PRIVATE_SIGNATURE",
+                "type": "reasoning.encrypted"
+              }
+            ],
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"grant_id\":\"evidence\"}",
+                  "name": "evidence_lookup"
+                },
+                "id": "read-one",
+                "type": "function"
+              },
+              {
+                "function": {
+                  "arguments": "{\"attempt_id\":\"attempt\",\"collection_id\":\"collection\",\"execution_id\":\"experiment\"}",
+                  "name": "experiment_result"
+                },
+                "id": "read-two",
+                "type": "function"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "generated-kimi-matched-return",
+      "model": "moonshotai/kimi-k3",
+      "provider": "InferenceNet",
+      "usage": {
+        "completion_tokens": 33,
+        "prompt_tokens": 175
+      }
+    },
+    "headers": {
+      "x-request-id": "generated-kimi-matched-request"
+    },
+    "status": 200
+  }
+}

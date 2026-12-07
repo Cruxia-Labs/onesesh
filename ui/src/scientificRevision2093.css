@@ -1,0 +1,22 @@
+/* Existing inspector palette/type; the publication review is the only new emphasis. */
+.revision2093 {
+  margin: 24px 28px;
+  padding: 22px;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--teal);
+  background: white;
+  max-width: 86ch;
+  min-width: 0;
+}
+.revision2093 > * + * { margin-top: 14px; }
+.revision2093 p { max-width: 76ch; overflow-wrap: anywhere; }
+.revision2093 label { display: grid; gap: 5px; min-width: 0; }
+.revision2093-credentials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.revision2093 input, .revision2093 textarea { width: 100%; min-width: 0; font: inherit; }
+.revision2093 textarea { resize: vertical; }
+.revision2093 pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; background: var(--paper); max-width: 100%; }
+.revision2093 button { margin-right: 8px; max-width: 100%; white-space: normal; }
+@media (max-width: 720px) {
+  .revision2093 { margin: 16px; padding: 16px; }
+  .revision2093-credentials { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,91 @@
+{
+  "schema": "olmo-public-environment-observation/1",
+  "prospective": {
+    "schema": "olmo-worker-prospective-inputs/1",
+    "model": "allenai/OLMo-2-0425-1B",
+    "revision": "a1847dff35000b4271fa70afc5db10fd29fedbdf",
+    "plan_sha256": "970de8204654e52eb6d5873a200b0524b2778abf3ed8d3d8a6f6998c4f21f746",
+    "writer_command_sha256": "e2d58baaba67abe89f3c73d96a76bc3bbb4abeb8c573e4a5a21b11a9b771492d",
+    "asset_manifest_sha256": "1559c3c0498f45bf416c77b2cfdbff2f6a543ad5865a5e421355aff0d9fa06cf",
+    "cache_receipt_sha256": "11c684f3a9f6b38ff2c01aae97451ed197512ae4e883d04ecb25e267321d44be",
+    "asset_files": 7,
+    "asset_bytes": 5946844695,
+    "updates": 3,
+    "checkpoint_updates": [
+      2,
+      3
+    ],
+    "native_training_tensor_bytes": 23919833120,
+    "checkpoint_tensors_each_bytes": 17939874840,
+    "separate_checkpoint_copies_per_mount": 2,
+    "checkpoint_tensors_scratch_and_publication_bytes": 71759499360,
+    "actual_peak_memory_bytes": null,
+    "model_loaded": false,
+    "dispatch_authorized": false
+  },
+  "gpu": {
+    "device": "cuda:0",
+    "name": "NVIDIA L40S",
+    "free_bytes": 44000000000,
+    "total_bytes": 48000000000,
+    "native_bf16_profile": "single-process single-device CUDA BF16 with FP32 masters; no DDP",
+    "torch": "2.10.0+cu128",
+    "cuda": "12.8",
+    "package_versions": {
+      "transformers": "5.2.0",
+      "tokenizers": "0.22.2",
+      "safetensors": "0.7.0"
+    }
+  },
+  "workspaces": {
+    "scratch": {
+      "path": "/scratch/olmo/onesesh-olmo-work-v1",
+      "marker_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "device": 1,
+      "free_bytes": 80000000001,
+      "vfs_readonly": false,
+      "worker_write_search_access": true
+    },
+    "publication": {
+      "path": "/published/olmo/onesesh-olmo-work-v1",
+      "marker_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "device": 1,
+      "free_bytes": 80000000000,
+      "vfs_readonly": false,
+      "worker_write_search_access": true
+    }
+  },
+  "model_assets": {
+    "public_root": "/assets/olmo",
+    "files": 7,
+    "verified_payload_bytes": 5946844695,
+    "manifest_sha256": "1559c3c0498f45bf416c77b2cfdbff2f6a543ad5865a5e421355aff0d9fa06cf",
+    "root_vfs_readonly": false,
+    "file_vfs_readonly": {
+      "config.json": false,
+      "tokenizer.json": false,
+      "tokenizer_config.json": false,
+      "special_tokens_map.json": false,
+      "model.safetensors.index.json": false,
+      "model-00001-of-00002.safetensors": false,
+      "model-00002-of-00002.safetensors": false
+    }
+  },
+  "writer_storage_snapshot": [
+    {
+      "roles": [
+        "scratch",
+        "publication"
+      ],
+      "free_bytes": 80000000000,
+      "tensor_floor_bytes": 71759499360
+    }
+  ],
+  "external_mount_custody_verified": false,
+  "model_write_test_performed": false,
+  "model_loaded": false,
+  "checkpoint_reload_verified": false,
+  "actual_peak_memory_bytes": null,
+  "training_started": false,
+  "dispatch_authorized": false
+}

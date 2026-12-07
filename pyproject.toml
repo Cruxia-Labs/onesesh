@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69.5.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onesesh"
+version = "0.1.3"
+description = "Local-first cryptographic research episode engine, .crux v2 capsule verifier, hybrid belief router, MCP IDE cloak, and Collexiv peer node"
+readme = "QUICKSTART.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Mars Ausili", email = "mars@cruxia.ai" }]
+keywords = ["agents", "provenance", "receipts", "crux", "sagrada", "collexiv", "mcp", "reproducibility"]
+dependencies = ["cryptography>=42.0", "asn1crypto>=1.5"]
+
+[project.urls]
+Homepage = "https://cruxia.ai"
+Repository = "https://github.com/Cruxia-Labs/onesesh"
+Registry = "https://cruxia.ai/collexiv/"
+
+[project.optional-dependencies]
+learning = ["torch==2.10.0", "numpy==1.26.4"]
+language = ["torch==2.10.0", "numpy==1.26.4", "transformers==5.2.0", "tokenizers==0.22.2", "safetensors==0.7.0"]
+catechism = ["torch==2.10.0", "numpy==1.26.4", "transformers==5.2.0", "tokenizers==0.22.2", "safetensors==0.7.0", "peft==0.19.1"]
+modal = ["modal==1.4.2", "cbor2==5.9.0", "grpclib==0.4.9", "protobuf==6.33.6", "synchronicity==0.12.2"]
+test = ["pytest>=8,<9"]
+
+[project.scripts]
+1sesh = "research_lab.onesesh_cli:main"
+onesesh = "research_lab.onesesh_cli:main"
+research-lab = "research_lab.cli:main"
+research-lab-quote-kimi = "research_lab.kimi_provider_cost_v1:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+research_lab = ["qwen25_7b_public_manifest.json", "assets/tiny_seed/*", "bin/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

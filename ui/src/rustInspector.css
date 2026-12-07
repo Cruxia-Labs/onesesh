@@ -1,0 +1,58 @@
+/* Continue the existing Miriel-derived slate/teal reading environment. */
+.rust-inspector { min-height: 100vh; }
+.rust-inspector p { max-width: 78ch; }
+.rust-inspector h2 { overflow-wrap: anywhere; }
+.rust-inspector label { display: block; font-weight: 600; margin-bottom: 5px; }
+.rust-inspector input { min-width: 0; width: 100%; }
+.rust-connection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; padding: 24px 28px; border-block: 1px solid var(--rule); }
+.rust-connection p { margin: 5px 0 9px; }
+.rust-control-row { display: flex; align-items: stretch; gap: 10px; }
+.rust-control-row button { flex-shrink: 0; }
+.rust-context-controls { padding: 18px 28px; background: white; border-bottom: 1px solid var(--rule); }
+.rust-context-controls form { max-width: 720px; }
+.rust-context-controls p { margin-top: 8px; }
+.rust-small { font-size: 12px; color: #526177; }
+.rust-digest { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rust-read-area { padding: 26px 28px 48px; max-width: 1600px; margin-inline: auto; }
+.rust-empty { color: #526177; padding-block: 30px; }
+.rust-error { color: #90372f; padding: 12px 15px; border-left: 3px solid #90372f; background: #fff4f1; }
+.rust-context-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.rust-context-heading p { margin-top: 5px; color: #526177; }
+.rust-notice { margin-block: 18px; padding: 12px 15px; background: #eef5f6; border-left: 3px solid var(--teal); }
+.rust-inspector dl { margin: 12px 0; }
+.rust-inspector dt { font-size: 12px; color: #526177; }
+.rust-inspector dd { margin: 0 0 9px; overflow-wrap: anywhere; }
+.rust-context-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; padding-block: 5px 15px; }
+.rust-source-layout { display: grid; grid-template-columns: minmax(230px, 31%) minmax(0, 1fr); border: 1px solid var(--rule); background: white; }
+.rust-source-inventory { padding: 20px 18px; border-right: 1px solid var(--rule); }
+.rust-source-inventory p { margin-top: 6px; }
+.rust-source-inventory ul { list-style: none; padding: 0; margin: 14px 0 0; }
+.rust-source-inventory li + li { margin-top: 7px; }
+.rust-source-inventory button { text-align: left; width: 100%; padding: 10px 12px; }
+.rust-source-inventory button span, .rust-source-inventory small { display: block; overflow-wrap: anywhere; }
+.rust-source-inventory button[aria-pressed="true"] { border-color: var(--teal); border-left-width: 4px; background: #eef6f7; padding-left: 9px; }
+.rust-source-inventory small { color: #526177; margin-top: 3px; }
+.rust-source-body { min-width: 0; padding: 20px 24px; }
+.rust-source-body h3 { overflow-wrap: anywhere; }
+.rust-source-body > p { color: #526177; margin-top: 5px; }
+.rust-inspector pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 560px; overflow: auto; padding: 15px; border: 1px solid var(--rule); background: var(--paper); font: 13px/1.65 "Avenir Next", Avenir, "Segoe UI", sans-serif; }
+.rust-inspector details { padding-block: 12px; }
+.rust-inspector summary { cursor: pointer; font-weight: 600; }
+.rust-inspector details > p { margin-top: 12px; }
+.rust-policy { padding-block: 22px; }
+.rust-policy p { margin-top: 8px; }
+.rust-exact-request, .rust-bindings { border-top: 1px solid var(--rule); }
+@media (max-width: 760px) {
+  .rust-connection { grid-template-columns: 1fr; gap: 16px; }
+  .rust-source-layout { grid-template-columns: 1fr; }
+  .rust-source-inventory { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .rust-context-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rust-context-heading { align-items: start; flex-direction: column; gap: 9px; }
+}
+@media (max-width: 440px) {
+  .rust-inspector .app-header, .rust-connection, .rust-context-controls, .rust-read-area { padding-inline: 16px; }
+  .rust-inspector .app-header { align-items: start; }
+  .rust-control-row { flex-wrap: wrap; }
+  .rust-control-row input { flex-basis: 100%; }
+  .rust-source-body { padding: 18px; }
+}

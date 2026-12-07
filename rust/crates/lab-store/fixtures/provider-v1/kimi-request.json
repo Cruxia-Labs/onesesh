@@ -1,0 +1,1 @@
+{"max_tokens":128,"messages":[{"content":"Generated inert fixture. Inspect evidence and state limitations.","role":"user"}],"model":"moonshotai/kimi-k3","provider":{"allow_fallbacks":false,"data_collection":"deny","only":["InferenceNet"],"require_parameters":true},"stream":false}

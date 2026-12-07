@@ -1,0 +1,254 @@
+{
+  "roles": [
+    {
+      "bytes": 10995,
+      "input": {
+        "deployment": {
+          "app_id": "ap-2222222222222222222222",
+          "cpu_milli": 1000,
+          "image_id": "im-3333333333333333333333",
+          "image_manifest_sha256": "8839d8a3297580f5c30801690ba701256e8fed2b7198eb6016b4ff1466ece69d",
+          "maximum_billable_seconds": 900,
+          "memory_mib": 2048,
+          "reservation_nano_usd": 750000000,
+          "role": "preflight",
+          "schema": "olmo-path-preflight-deployment/1",
+          "staged_transport_sha256": "1fcbb8e2858d30427646f37db2027d5de9f59ba7609de5aec682faf3f39d57f9",
+          "timeout_seconds": 600,
+          "volumes": {
+            "assets": "vo-1111111111111111111111",
+            "publication": "vo-3333333333333333333333",
+            "scratch": "vo-2222222222222222222222"
+          },
+          "worker_release_sha256": "4d5a0b40353128cdee56952b49b18a4228d7ab9c8df08d1aa5ed7c5ecefdb2ef",
+          "workspace_id": "ac-1111111111111111111111"
+        },
+        "effect": {
+          "attempt_id": "attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "authority_generation": "generated",
+          "claim_command_id": "olmo-preflight-claim-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "claim_head": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "consumption_command_id": "olmo-preflight-start-attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "execution_id": "exec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "worker_id": "worker"
+        },
+        "numerical": null,
+        "role": "preflight",
+        "selection": null
+      },
+      "sha256": "245f910cb9382280a0c39cfa02777c7eee1ef488a15b82e42e96bfbec5e61b26"
+    },
+    {
+      "bytes": 10621,
+      "input": {
+        "deployment": {
+          "app_id": "ap-2222222222222222222222",
+          "cpu_milli": 4000,
+          "gpu": "A100-40GB",
+          "image_id": "im-3333333333333333333333",
+          "image_manifest_sha256": "8839d8a3297580f5c30801690ba701256e8fed2b7198eb6016b4ff1466ece69d",
+          "memory_mib": 65536,
+          "reservation_nano_usd": 2592000000,
+          "role": "parent",
+          "schema": "olmo-gpu-parent-deployment/1",
+          "staged_transport_sha256": "1fcbb8e2858d30427646f37db2027d5de9f59ba7609de5aec682faf3f39d57f9",
+          "timeout_seconds": 600,
+          "volumes": {
+            "assets": "vo-1111111111111111111111",
+            "publication": "vo-3333333333333333333333",
+            "scratch": "vo-2222222222222222222222"
+          },
+          "worker_release_sha256": "4d5a0b40353128cdee56952b49b18a4228d7ab9c8df08d1aa5ed7c5ecefdb2ef",
+          "workspace_id": "ac-1111111111111111111111"
+        },
+        "effect": {
+          "attempt_id": "attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "authority_generation": "generated",
+          "claim_command_id": "olmo-parent-claim-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "claim_head": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "consumption_command_id": "olmo-parent-start-attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "execution_id": "exec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "worker_id": "worker"
+        },
+        "numerical": null,
+        "role": "parent",
+        "selection": {
+          "publication_root": "/__modal/volumes/vo-3333333333333333333333/onesesh-olmo-work-v1",
+          "scratch_writer_root": "/__modal/volumes/vo-2222222222222222222222/onesesh-olmo-work-v1"
+        }
+      },
+      "sha256": "d6b062dccd415dc27f8e0fc3baada8d9b6aacb67da0d1cd373301df457f4aa2f"
+    },
+    {
+      "bytes": 11720,
+      "input": {
+        "deployment": {
+          "app_id": "ap-2222222222222222222222",
+          "cpu_milli": 4000,
+          "gpu": "A100-40GB",
+          "image_id": "im-3333333333333333333333",
+          "image_manifest_sha256": "8839d8a3297580f5c30801690ba701256e8fed2b7198eb6016b4ff1466ece69d",
+          "memory_mib": 65536,
+          "publication_endpoint": {
+            "ca_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "host": "reports.example.test",
+            "port": 443,
+            "timeout_seconds": 30
+          },
+          "publication_ipv4_cidr": "192.0.2.10/32",
+          "reservation_nano_usd": 6048000000,
+          "role": "writer",
+          "schema": "olmo-gpu-stage-deployment/1",
+          "staged_transport_sha256": "1fcbb8e2858d30427646f37db2027d5de9f59ba7609de5aec682faf3f39d57f9",
+          "timeout_seconds": 1800,
+          "volumes": {
+            "assets": "vo-1111111111111111111111",
+            "publication": "vo-3333333333333333333333",
+            "scratch": "vo-2222222222222222222222"
+          },
+          "worker_release_sha256": "4d5a0b40353128cdee56952b49b18a4228d7ab9c8df08d1aa5ed7c5ecefdb2ef",
+          "workspace_id": "ac-1111111111111111111111"
+        },
+        "effect": {
+          "attempt_id": "attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "authority_generation": "generated",
+          "claim_command_id": "olmo-writer-claim-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "claim_head": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "consumption_command_id": "olmo-writer-start-attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "execution_id": "exec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "worker_id": "worker"
+        },
+        "numerical": {
+          "parent": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "request": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "runtime": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "role": "writer",
+        "selection": {
+          "publication_root": "/__modal/volumes/vo-3333333333333333333333/onesesh-olmo-work-v1",
+          "scratch_writer_root": "/__modal/volumes/vo-2222222222222222222222/onesesh-olmo-work-v1"
+        }
+      },
+      "sha256": "8a217cd460e9cc5ea337ac1aabe64a589522d7e29d8df22c55b6a4dbf140c136"
+    },
+    {
+      "bytes": 12043,
+      "input": {
+        "deployment": {
+          "app_id": "ap-2222222222222222222222",
+          "cpu_milli": 4000,
+          "gpu": "A100-40GB",
+          "image_id": "im-3333333333333333333333",
+          "image_manifest_sha256": "8839d8a3297580f5c30801690ba701256e8fed2b7198eb6016b4ff1466ece69d",
+          "memory_mib": 65536,
+          "publication_endpoint": {
+            "ca_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "host": "reports.example.test",
+            "port": 443,
+            "timeout_seconds": 30
+          },
+          "publication_ipv4_cidr": "192.0.2.10/32",
+          "reservation_nano_usd": 3456000000,
+          "role": "read_update2",
+          "schema": "olmo-gpu-stage-deployment/1",
+          "staged_transport_sha256": "1fcbb8e2858d30427646f37db2027d5de9f59ba7609de5aec682faf3f39d57f9",
+          "timeout_seconds": 900,
+          "volumes": {
+            "assets": "vo-1111111111111111111111",
+            "publication": "vo-3333333333333333333333",
+            "scratch": "vo-2222222222222222222222"
+          },
+          "worker_release_sha256": "4d5a0b40353128cdee56952b49b18a4228d7ab9c8df08d1aa5ed7c5ecefdb2ef",
+          "workspace_id": "ac-1111111111111111111111"
+        },
+        "effect": {
+          "attempt_id": "attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "authority_generation": "generated",
+          "claim_command_id": "olmo-read_update2-claim-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "claim_head": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "consumption_command_id": "olmo-read_update2-start-attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "execution_id": "exec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "worker_id": "worker"
+        },
+        "numerical": {
+          "parent": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "request": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "runtime": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "role": "read_update2",
+        "selection": {
+          "checkpoint": {
+            "bytes": 18000000000,
+            "reference_id": "backend_checkpoint_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "reference_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "writer_attempt_id": "attempt_ffffffffffffffffffffffffffffffff",
+            "writer_execution_id": "exec_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          },
+          "publication_root": "/__modal/volumes/vo-3333333333333333333333/onesesh-olmo-work-v1",
+          "scratch_writer_root": "/__modal/volumes/vo-2222222222222222222222/onesesh-olmo-work-v1"
+        }
+      },
+      "sha256": "b8f1f348bb21ab13de5c584e0d9459421a9f91dcd0a10c1fd700e3f472ee4805"
+    },
+    {
+      "bytes": 12043,
+      "input": {
+        "deployment": {
+          "app_id": "ap-2222222222222222222222",
+          "cpu_milli": 4000,
+          "gpu": "A100-40GB",
+          "image_id": "im-3333333333333333333333",
+          "image_manifest_sha256": "8839d8a3297580f5c30801690ba701256e8fed2b7198eb6016b4ff1466ece69d",
+          "memory_mib": 65536,
+          "publication_endpoint": {
+            "ca_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "host": "reports.example.test",
+            "port": 443,
+            "timeout_seconds": 30
+          },
+          "publication_ipv4_cidr": "192.0.2.10/32",
+          "reservation_nano_usd": 3456000000,
+          "role": "read_update3",
+          "schema": "olmo-gpu-stage-deployment/1",
+          "staged_transport_sha256": "1fcbb8e2858d30427646f37db2027d5de9f59ba7609de5aec682faf3f39d57f9",
+          "timeout_seconds": 900,
+          "volumes": {
+            "assets": "vo-1111111111111111111111",
+            "publication": "vo-3333333333333333333333",
+            "scratch": "vo-2222222222222222222222"
+          },
+          "worker_release_sha256": "4d5a0b40353128cdee56952b49b18a4228d7ab9c8df08d1aa5ed7c5ecefdb2ef",
+          "workspace_id": "ac-1111111111111111111111"
+        },
+        "effect": {
+          "attempt_id": "attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "authority_generation": "generated",
+          "claim_command_id": "olmo-read_update3-claim-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "claim_head": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "consumption_command_id": "olmo-read_update3-start-attempt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "execution_id": "exec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "worker_id": "worker"
+        },
+        "numerical": {
+          "parent": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "request": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "runtime": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "role": "read_update3",
+        "selection": {
+          "checkpoint": {
+            "bytes": 18000000000,
+            "reference_id": "backend_checkpoint_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "reference_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "writer_attempt_id": "attempt_ffffffffffffffffffffffffffffffff",
+            "writer_execution_id": "exec_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          },
+          "publication_root": "/__modal/volumes/vo-3333333333333333333333/onesesh-olmo-work-v1",
+          "scratch_writer_root": "/__modal/volumes/vo-2222222222222222222222/onesesh-olmo-work-v1"
+        }
+      },
+      "sha256": "e409042e7a313b9926b14585406569704d0fead333d85a4b8464a9559d302e73"
+    }
+  ],
+  "staged_transport_sha256": "1fcbb8e2858d30427646f37db2027d5de9f59ba7609de5aec682faf3f39d57f9"
+}

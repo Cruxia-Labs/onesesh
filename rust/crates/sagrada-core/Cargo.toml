@@ -1,0 +1,47 @@
+[package]
+name = "sagrada-core"
+version = "0.1.0"
+edition = "2021"
+description = "Verifiable Knowledge Evolution Engine - core library"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = { version = "0.10", features = ["asm"] }
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+# Pinned EXACTLY, not caret. NFC no longer enters the state hash (see
+# serialization::normalize_string), but operations::normalize_term still uses it to decide
+# DuplicateTerm — so the Unicode table version still decides which operations SUCCEED, and a
+# patch bump would change the chain, not just a hash.
+unicode-normalization = "=0.1.25"
+nalgebra = { version = "0.33", optional = true }
+
+[features]
+default = ["sheaf"]
+# sheaf-Laplacian coherence (and the restrictions layer built on it) carries the
+# only heavyweight numeric dependency; wasm builds turn it off.
+sheaf = ["dep:nalgebra"]
+# Cross-check every cached state_hash against the full serialize-then-hash in RELEASE builds
+# (debug builds always do). For proof runs; never on by default.
+canon-audit = []
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { version = "1", features = ["v4", "serde", "js"] }
+
+[dev-dependencies]
+proptest = "1"
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "operations"
+harness = false
+
+[[bench]]
+name = "verification"
+harness = false
+
+[[bench]]
+name = "reconstruction"
+harness = false

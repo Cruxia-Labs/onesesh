@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.egg-info/
+build/
+dist/
+ui/node_modules/
+ui/dist/
+.env
+.env.*
+!*.example
+
+# private half of the repo operator key — signing continuity depends on
+# this staying local. The public half (.sagrada/operator_key.pub) SHOULD be committed.
+/.sagrada/operator_key
+!/.sagrada/operator_key.pub

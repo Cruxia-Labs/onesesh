@@ -1,0 +1,37 @@
+[package]
+name = "lab-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+episode-test-fixtures = []
+default = []
+activation-test-fixtures = []
+olmo-probe-rehearsal = ["lab-core/olmo-probe-rehearsal"]
+writer-profile = []
+
+[[example]]
+name = "message_writer_profile"
+required-features = ["writer-profile"]
+
+[dependencies]
+lab-accounting = { path = "../lab-accounting" }
+lab-core = { path = "../lab-core" }
+lab-artifacts = { path = "../lab-artifacts" }
+lab-context = { path = "../lab-context" }
+sagrada-lab = { path = "../sagrada-lab" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+rusqlite.workspace = true
+fs2.workspace = true
+httpdate = "1"
+libc = "0.2"
+base64.workspace = true
+tokio-rustls.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+

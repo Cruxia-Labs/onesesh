@@ -1,0 +1,60 @@
+.onesesh { --sesh-ink: #203047; color: var(--sesh-ink); background: #f6f8fb; display: grid; grid-template-columns: minmax(150px, .7fr) minmax(260px, 2fr) minmax(240px, 1fr); gap: 28px; padding: 24px; font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif; }
+.onesesh-header, .onesesh-footer { grid-column: 1 / -1; }
+.onesesh-header { display: flex; align-items: baseline; gap: 24px; }
+.onesesh-header h1 { font-size: 30px; font-weight: 600; letter-spacing: -.8px; }
+.onesesh h2 { font-size: 17px; margin-bottom: 12px; }
+.onesesh p { line-height: 1.6; max-width: 75ch; }
+.onesesh-note { color: #4b5d73; font-size: 13px; margin: 8px 0 16px; }
+.onesesh-rail ul, .onesesh-messages, .onesesh-palette, .onesesh-context-items { list-style: none; padding: 0; margin: 0; }
+.onesesh-rail li { margin-bottom: 20px; }
+.onesesh-rail li > span { display: block; margin: 5px 0; font-size: 13px; }
+.onesesh-rail button { width: 100%; text-align: left; }
+.onesesh-rail button[aria-current="true"] { border-left: 4px solid #006f78; }
+.onesesh-conversation { min-width: 0; }
+.onesesh-messages li { padding: 22px 0; border-bottom: 1px solid #cad3df; }
+.onesesh-message-meta { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin-bottom: 8px; }
+.onesesh-messages li > p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; }
+.onesesh-messages li > .onesesh-note { font-size: 13px; }
+.onesesh-reply-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; }
+.onesesh-reply-refs { display: grid; grid-template-columns: minmax(100px, .8fr) minmax(0, 2fr); gap: 8px 12px; }
+.onesesh-reply-refs dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.onesesh-complete-reply, .onesesh-pending { margin: 16px 0; }
+.onesesh-pending ul { padding-left: 20px; }
+.onesesh details { margin-top: 12px; font-size: 13px; overflow-wrap: anywhere; }
+.onesesh summary { cursor: pointer; }
+.onesesh-composer { margin: 28px 0; }
+.onesesh-composer label { display: block; margin-bottom: 8px; }
+.onesesh-composer textarea { display: block; width: 100%; resize: vertical; font: inherit; color: inherit; border: 1px solid #8a9bb0; border-radius: 6px; padding: 12px; background: white; }
+.onesesh-composer > div { display: flex; gap: 12px; margin-top: 10px; }
+.onesesh-context { min-width: 0; }
+.onesesh-context > section + section { margin-top: 32px; }
+.onesesh-palette > li { padding: 18px; margin: 8px 0; border-radius: 24px 12px 26px 16px; overflow-wrap: anywhere; }
+.onesesh-mineral-0 { background: #dcebe6; }
+.onesesh-mineral-1 { background: #dfe7f2; }
+.onesesh-mineral-2 { background: #e8e2ee; }
+.onesesh-mineral-3 { background: #eee8d6; }
+.onesesh-context-items > li { border-left: 2px solid #cad3df; padding: 0 0 0 12px; margin: 18px 0; }
+.onesesh-reference, .onesesh-footer { overflow-wrap: anywhere; font-size: 12px; }
+.onesesh-empty { padding: 18px 0; color: #4b5d73; }
+.onesesh-operating { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--rule, #cad3df); }
+.onesesh-mode-facts { display: grid; grid-template-columns: minmax(100px, .7fr) minmax(0, 2fr); gap: 6px 16px; font-size: 13px; }
+.onesesh-mode-facts dt { color: #4b5d73; }
+.onesesh-mode-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.onesesh-mode-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 8px; }
+.onesesh-plan { padding: 12px 0; }
+.onesesh-plan form > label, .onesesh-plan details > label { display: block; margin: 14px 0 5px; }
+.onesesh-plan textarea { width: 100%; min-width: 0; resize: vertical; padding: 10px; border: 1px solid #8a9bb0; border-radius: 4px; background: white; color: inherit; font: inherit; }
+.onesesh-composer textarea:where(:enabled), .onesesh-plan textarea:where(:enabled) { border-color: var(--control-boundary); }
+.onesesh-plan fieldset { border: 1px solid var(--rule, #cad3df); margin: 14px 0; padding: 10px; display: flex; flex-wrap: wrap; gap: 14px; }
+.onesesh-plan fieldset label { display: flex; align-items: center; gap: 6px; }
+.onesesh-plan input[type="checkbox"] { min-height: auto; }
+.onesesh-plan button { margin-top: 14px; }
+.onesesh-arrivals { margin-top: 24px; }
+.onesesh-arrivals ol { padding: 0; list-style: none; }
+.onesesh-arrivals ol > li { border-top: 1px solid var(--rule, #cad3df); padding: 16px 0; }
+.onesesh-arrivals button { margin-top: 12px; }
+.onesesh-caution { color: var(--amber, #986316); }
+.onesesh :is(button, textarea, summary):focus-visible { outline: 3px solid #315ac8; outline-offset: 3px; }
+@media (max-width: 1050px) { .onesesh { grid-template-columns: minmax(150px, .7fr) minmax(260px, 2fr); } .onesesh-context { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; } .onesesh-context > section + section { margin-top: 0; } }
+@media (max-width: 640px) { .onesesh { display: block; padding: 16px; } .onesesh-header { display: block; margin-bottom: 24px; } .onesesh-rail { margin-bottom: 28px; } .onesesh-context { display: block; } .onesesh-context > section + section { margin-top: 24px; } .onesesh-footer { margin-top: 24px; } }
+@media (prefers-reduced-motion: reduce) { .onesesh *, .onesesh *::before, .onesesh *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
