@@ -1,3 +1,5 @@
+<!-- mcp-name: ai.onesesh/onesesh -->
+
 # `1sesh` v0.1 Clean-Room Quickstart
 
 `1sesh` is a personal and small-team verifiable research laboratory with `$0/month` idle local operation, burst-to-zero Modal GPU workers, and portable offline-verifiable `<episode>.crux/` capsules.
@@ -71,3 +73,19 @@ Any second operator can verify an exported `<episode>.crux/` capsule offline and
 1sesh verify ./continued.crux --require-tsa
 1sesh stop --root ./second-operator-continuation
 ```
+
+## 6. MCP Server (`1sesh mcp`) & Signed `.crux` Skills
+
+Mount cryptographically verified `.crux` v2 capsules (Ed25519 + 4096-bit RFC 3161 TSA + Sigstore Rekor, `12 ms` offline verification, socket-blocked before mount) directly into Claude Code, Cursor, Windsurf, or any MCP client:
+
+```bash
+uvx --from onesesh 1sesh mcp
+```
+
+## 7. Cruxia Ecosystem
+
+- **CLI & MCP Cloak:** https://onesesh.ai
+- **`.crux` v2 Specification & Offline Verifier:** https://cruxfile.org
+- **Collexiv 6-Gate Verified Registry:** https://collexiv.org
+- **Belief Rot Index (`sagrada-linter`):** https://beliefrotindex.com
+- **Research & Papers:** https://cruxia.ai
