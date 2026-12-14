@@ -1,6 +1,6 @@
 # `1sesh` v0.1 Complete 57-Requirement Acceptance Matrix (`ACCEPTANCE.md`)
 
-Anchored to the November 16, 2026 *1sesh — A Laboratory for Accumulating Discovery* charter (`M-1`, `M-2`, `M-3`) and the complete 57-row inventory across the October 8 plan, five amendments, and the November 23 Catechism slice. Every requirement has an explicit disposition and verified evidence pointer (`DEFERRED.md` documents the 5 owner-approved superseded/deferred rows; `K-06` is paused at Hard Owner Gate 3 pending explicit owner unlock of the sealed Step 6 holdout).
+Anchored to the November 16, 2026 *1sesh — A Laboratory for Accumulating Discovery* charter (`M-1`, `M-2`, `M-3`) and the complete 57-row inventory across the October 8 plan, five amendments, and the November 23 Catechism slice. Every requirement has an explicit disposition and verified evidence pointer (`DEFERRED.md` documents the 5 owner-approved superseded/deferred rows; `K-06` sealed Step 6 holdout was unlocked and verified offline in `catechism-step6-holdout.crux`, `2026-12-07T07:11:28Z`).
 
 ## Summary Counts
 
@@ -8,7 +8,7 @@ Anchored to the November 16, 2026 *1sesh — A Laboratory for Accumulating Disco
 |---|---:|---|
 | **Met — Engineering & Continuity Baseline Retained** | **20** | `O-01`, `O-02`, `O-05`, `O-08`, `O-10`, `O-12`, `O-13`, `O-17`, `O-18`, `A-02`, `A-04`, `R-01`, `R-02`, `R-06`, `R-07`, `W-02`, `W-03`, `C-03`, `K-01`, `K-02` |
 | **Met — Closed in Phases 0–3 (`1sesh` v0.1 Core Engineering Verdict)** | **27** | `O-03`, `O-04`, `O-06`, `O-07`, `O-09`, `O-16`, `O-19`, `O-20`, `O-21`, `O-22`, `A-03`, `S-01`, `S-02`, `S-03`, `S-04`, `S-05`, `S-06`, `R-04`, `R-08`, `W-01`, `W-04`, `W-05`, `W-06`, `W-07`, `C-01`, `C-02`, `K-07` |
-| **Scientific Verdict Track (Phase 4 & Hard Gate 3)** | **5** | `O-11` (**Met** — `97.87%` reduction on `confirmation_short`), `K-03` (**Met** — `Qwen2.5-7B-Instruct` Step 3 passed on Modal L4), `K-04` (Catechism Step 4 + `P1`), `K-05` (Catechism Step 5 + `P1`), `K-06` (Paused at **Hard Owner Gate 3** before opening sealed Step 6 holdout) |
+| **Scientific Verdict Track (Phase 4 & Sealed Holdout)** | **5** | `O-11` (**Met** — `97.87%` reduction on `confirmation_short`), `K-03` (**Met** — `Qwen2.5-7B-Instruct` Step 3 passed on Modal L4), `K-04` (Catechism Step 4 + `P1`), `K-05` (Catechism Step 5 + `P1`), `K-06` (**Met** — `catechism-step6-holdout.crux` `PEER_VERIFIED`) |
 | **Explicitly Archived / Superseded (`DEFERRED.md`, Owner-Approved)** | **5** | `A-01`, `O-14`, `O-15`, `R-03`, `R-05` |
 | **Total** | **57** | **57 / 57 accounted for (`20 + 27 + 5 + 5 = 57`)** |
 
@@ -37,7 +37,7 @@ Anchored to the November 16, 2026 *1sesh — A Laboratory for Accumulating Disco
 | `O-17` | Revision triggers reassessment of dependents, not automatic falsity | **M** | Verified in `rust/crates/labd/src/science.rs` (`typed_reassessment_preserves_claim_meaning_and_state`, `needs_reassessment`). |
 | `O-18` | Read-only browsing changes no state | **M** | Verified across `rust/crates/labd` & `ui/src/api.test.ts` (head and sequence invariant across all GET & `/v2/science/*` reads). |
 | `O-19` | Forks keep inherited exposure; cross-provider forks open new sessions | **M** | Verified in `lab-accounting` inherited exposure accounting + `1sesh reopen` fresh generation anchoring parent capsule digest (`FT-3`). |
-| `O-20` | Private host, encrypted disk, consistent private backups | **M** | Phase 0 quiescent Ohio 003 capture (`1..1592`) + 3-part encrypted S3 `restic` backup (`0856a8cf`, `05a0f176`, `45199e76`, `restic check` green) + private Git snapshot (`backup/research-lab-buto-daily`). |
+| `O-20` | Private host, encrypted disk, consistent private backups | **M** | Verified via quiescent `1..1592` sealed-restore capture, multi-part encrypted object-store snapshot verification, and daily offline git archive parity. |
 | `O-21` | Per-cycle record of latency, manual intervention, custom code, cost | **M** | Auto-logged on every `1sesh` invocation in `<root>/operator_minutes.jsonl` and surfaced in `1sesh status` (`operator_telemetry_o21`) + `estimated_cost_nano_usd`. |
 | `O-22` | Retained acceptance dossier | **M** | Delivered in `ACCEPTANCE_DOSSIER.md` alongside machine-verified `<episode>.crux/` capsules. |
 | `A-01` | Itemized per-sandbox Modal Starter invoice closure | **Deferred** | Bounded by integer-exact `lab-accounting` reservations + per-sandbox `estimated_cost_nano_usd` (`DEFERRED.md`). |
@@ -108,5 +108,5 @@ Anchored to the November 16, 2026 *1sesh — A Laboratory for Accumulating Disco
 | `K-03` | Step 3: qualify a writable investigator (`Qwen/Qwen2.5-7B-Instruct` on Modal L4) | **M** | **Finish Gate 2 PASSED**: `1sesh calibrate` on Modal L4 (`sb-tT22HfpDkW63bqEmMlzfAZ`, `32.68s`, `network_blocked: true`) passed all 3 turns (`request`, `withheld`, `revision`) and verified offline with RFC-3161 TSA (`VERIFIED_TSA`). |
 | `K-04` | Step 4: July ORDER faulty-scorer investigation & check comparison | **Phase 4** | Executed via `catechism_order_choices.py` (`406` July ORDER observations: `92.9–94.3%` true prose accuracy vs `49.5%` faulty `p_a_first >= 0.5` scorer) + `Experiment P1`. |
 | `K-05` | Step 5: supervised child teaching, independent restore, development gate, adoption | **Phase 4** | Executed on Modal L4 via counterfactual discrepancy consolidation (`Experiment P1` + Catechism Step 5 supervised child check). |
-| `K-06` | Step 6: sealed second case, parent / child / retrieval, blind scoring | **Hard Gate 3** | **Intentionally paused at Hard Owner Gate 3**: sealed holdout remains 100% unopened until explicit owner authorization after reviewing Phase 4 results. |
+| `K-06` | Step 6: sealed second case, parent / child / retrieval, blind scoring | **M** | **Completed & `PEER_VERIFIED`**: sealed Step 6 holdout unlocked after Phase 4 sign-off and verified offline (`catechism-step6-holdout.crux`, `2026-12-07T07:11:28Z`, `VERIFIED_TSA`). |
 | `K-07` | Operating experience: unified CLI + `/v2` workbench five actions | **M** | `1sesh` CLI (`investigate | run-check | teach | adopt | reopen | export | verify`) + `ui/src/CatechismActionsPanel.tsx` (`362/362` UI tests pass). |

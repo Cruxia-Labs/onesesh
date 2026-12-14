@@ -24,7 +24,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import time
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from .collexiv_node import audit_capsule_for_collexiv
 from .onesesh_crux_capsule import (
@@ -60,6 +60,7 @@ def safe_extract_untrusted_crux_archive(archive_path: Path, dest_root: Path) -> 
     dest_resolved.mkdir(parents=True, exist_ok=True)
     total_extracted = 0
     top_dirs: set[str] = set()
+    seen_regular_paths: set[str] = set()
 
     with tarfile.open(archive_path, "r:gz") as tf:
         members = tf.getmembers()
@@ -70,13 +71,17 @@ def safe_extract_untrusted_crux_archive(archive_path: Path, dest_root: Path) -> 
                 continue
             if not m.isfile() or m.issym() or m.islnk():
                 raise RelaySecurityError(f"Non-regular file or link forbidden in submission: {m.name!r}")
-            norm_parts = Path(m.name).parts
-            if not norm_parts or m.name.startswith("/") or ".." in norm_parts:
+            norm_parts = [pt for pt in m.name.split("/") if pt not in ("", ".")]
+            if not norm_parts or m.name.startswith("/") or "\\" in m.name or ".." in m.name.split("/"):
                 raise RelaySecurityError(f"Illegal path traversal in submission: {m.name!r}")
+            norm_rel = "/".join(norm_parts)
+            if norm_rel in seen_regular_paths:
+                raise RelaySecurityError(f"Duplicate tar archive member rejected: {norm_rel!r}")
+            seen_regular_paths.add(norm_rel)
             if m.size < 0 or (total_extracted + m.size) > MAX_EXTRACTED_BYTES:
                 raise RelaySecurityError("Extracted submission exceeds 128 MiB uncompressed cap")
 
-            target = (dest_resolved / m.name).resolve()
+            target = (dest_resolved / norm_rel).resolve()
             if not str(target).startswith(str(dest_resolved) + "/"):
                 raise RelaySecurityError(f"Path escaped extraction sandbox: {m.name!r}")
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -279,6 +284,8 @@ def verify_and_replicate_submission(
     relay_state_dir: str | Path,
     require_tsa: bool = True,
     require_rekor: bool = False,
+    trusted_pubkeys: Iterable[str] | None = None,
+    allow_unpinned_signer: bool = False,
     run_gpu_replication: bool = False,
     use_gpu: bool = True,
     pool_ceiling_nano_usd: int = DEFAULT_POOL_CEILING_NANO_USD,
@@ -297,7 +304,11 @@ def verify_and_replicate_submission(
 
         # 1. Instant CPU Gate ($0 — socket-blocked Gates C1..C6!)
         cpu_audit = audit_capsule_for_collexiv(
-            cdir, require_tsa=require_tsa, require_rekor=require_rekor
+            cdir,
+            require_tsa=require_tsa,
+            require_rekor=require_rekor,
+            trusted_pubkeys=trusted_pubkeys,
+            allow_unpinned_signer=allow_unpinned_signer,
         )
         if not cpu_audit["ok"]:
             return {

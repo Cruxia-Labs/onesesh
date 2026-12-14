@@ -27,7 +27,11 @@ import re
 import time
 from typing import Any, Callable, Optional
 
-from .onesesh_crux_capsule import verify_capsule
+from .onesesh_crux_capsule import (
+    CapsuleVerificationError,
+    open_crux_capsule_dir,
+    verify_capsule,
+)
 
 
 HONESTY_EXACT_BADGE = (
@@ -334,41 +338,52 @@ def build_pruned_proof_slice(snap: dict[str, Any], focus_keys: list[str]) -> dic
     }
 
 
+def _load_crux_capsule_dir_into_router_state(cdir: Path, original_source: Path) -> dict[str, Any]:
+    mind_snaps = cdir / "mind" / "snapshots.json"
+    if mind_snaps.is_file():
+        raw_snaps = json.loads(mind_snaps.read_text(encoding="utf-8"))
+        if isinstance(raw_snaps, dict) and raw_snaps:
+            max_ep = str(max(int(k) for k in raw_snaps.keys()))
+            return {
+                "kind": "snapshot_map",
+                "snapshots": {str(k): v for k, v in raw_snaps.items()},
+                "latest_episode": int(max_ep),
+            }
+    manifest = json.loads((cdir / "manifest.json").read_text(encoding="utf-8"))
+    timelines = json.loads((cdir / "timelines.json").read_text(encoding="utf-8")) if (cdir / "timelines.json").is_file() else {}
+    catches = json.loads((cdir / "catches.json").read_text(encoding="utf-8")) if (cdir / "catches.json").is_file() else {}
+    events = []
+    ev_path = cdir / "events" / "events.jsonl"
+    if ev_path.is_file():
+        events = [json.loads(ln) for ln in ev_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    return {
+        "kind": "episode_capsule",
+        "capsule_path": str(original_source),
+        "manifest": manifest,
+        "timelines": timelines,
+        "catches": catches,
+        "events": events,
+    }
+
+
 def load_crux_state_source(path_or_obj: str | Path | dict[str, Any]) -> dict[str, Any]:
-    """Load either a `.crux` capsule directory, a `sagrada_snapshots_20.json` multi-episode
-    snapshot map, or a single `sagrada.crux.belief-state/v2` snapshot dict."""
+    """Load a `.crux` capsule directory, `.crux.tar.gz` archive, `.bundle.json` browser
+    bundle, `sagrada_snapshots_20.json` multi-episode snapshot map, or single
+    `sagrada.crux.belief-state/v2` snapshot dict."""
     if isinstance(path_or_obj, dict):
         raw = path_or_obj
     else:
         p = Path(path_or_obj)
         if p.is_dir():
-            # Check if externalized `mind/belief_snapshots.json` or `mind/manifest.json` carries entities
-            mind_snaps = p / "mind" / "snapshots.json"
-            if mind_snaps.is_file():
-                raw_snaps = json.loads(mind_snaps.read_text(encoding="utf-8"))
-                if isinstance(raw_snaps, dict) and raw_snaps:
-                    max_ep = str(max(int(k) for k in raw_snaps.keys()))
-                    return {
-                        "kind": "snapshot_map",
-                        "snapshots": {str(k): v for k, v in raw_snaps.items()},
-                        "latest_episode": int(max_ep),
-                    }
-            manifest = json.loads((p / "manifest.json").read_text(encoding="utf-8"))
-            timelines = json.loads((p / "timelines.json").read_text(encoding="utf-8")) if (p / "timelines.json").is_file() else {}
-            catches = json.loads((p / "catches.json").read_text(encoding="utf-8")) if (p / "catches.json").is_file() else {}
-            events = []
-            ev_path = p / "events" / "events.jsonl"
-            if ev_path.is_file():
-                events = [json.loads(ln) for ln in ev_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-            return {
-                "kind": "episode_capsule",
-                "capsule_path": str(p),
-                "manifest": manifest,
-                "timelines": timelines,
-                "catches": catches,
-                "events": events,
-            }
-        raw = json.loads(p.read_text(encoding="utf-8"))
+            return _load_crux_capsule_dir_into_router_state(p, p)
+        raw_bytes = p.read_bytes()
+        if raw_bytes[:2] == b"\x1f\x8b" or p.name.lower().endswith((".tar.gz", ".tgz")):
+            with open_crux_capsule_dir(p) as (cdir, _fmt):
+                return _load_crux_capsule_dir_into_router_state(cdir, p)
+        raw = json.loads(raw_bytes.decode("utf-8"))
+        if isinstance(raw, dict) and isinstance(raw.get("files"), dict) and "manifest.json" in raw["files"]:
+            with open_crux_capsule_dir(p) as (cdir, _fmt):
+                return _load_crux_capsule_dir_into_router_state(cdir, p)
 
     # Multi-episode snapshot map `{"1": {...}, ..., "20": {...}}`
     if isinstance(raw, dict) and all(str(k).isdigit() for k in raw.keys()) and raw:
@@ -900,10 +915,11 @@ class CruxHybridRouter:
             ans = str(len(self.loaded["events"]))
             rule = "R_capsule_event_count"
         elif "verify" in low or "valid" in low:
-            rcpt = json.loads((cap_path / "receipts" / "capsule.er1.json").read_text(encoding="utf-8"))
-            pub = rcpt["signature"]["public_key"]
-            ver = verify_capsule(cap_path, trusted_pubkeys=[pub], require_tsa=False)
-            ans = "VERIFIED" if ver.get("ok") else "FAILED"
+            try:
+                ver = verify_capsule(cap_path, require_tsa=False)
+                ans = "VERIFIED" if ver.get("ok") else "FAILED"
+            except CapsuleVerificationError:
+                ans = "FAILED"
             rule = "R_capsule_offline_verify"
         elif neural_fn is not None:
             return self._escalate_neural(query_text, manifest, "R4_capsule_neural", t0, neural_fn)

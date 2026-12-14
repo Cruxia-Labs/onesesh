@@ -8,7 +8,8 @@ Implements:
        Linux Foundation's public Sigstore `Rekor` Merkle log (`https://rekor.sigstore.dev`),
        leaking zero plaintext or PII before publication.
   2. 100% Offline Socket-Blocked Verification (`verify_rekor_witness_offline` — Gate C6):
-     - Verifies `SHA-256(canonical_v2_bytes(commitment)) == hashedrekord.spec.data.hash.value`.
+     - Verifies `SHA-256(canonical_v2_bytes(commitment)) == hashedrekord.spec.data.hash.value`
+       (or `merkle_batch` wave root under `sagrada.rekor.merkle-batch/v1`).
      - Verifies the capsule author's Ed25519 binding signature over the commitment payload.
      - Verifies Rekor's `SignedEntryTimestamp` (`SET`) ECDSA-P256 signature against the
        pinned Sigstore Rekor production root public key (`logID = c0d23d6a...`).
@@ -17,9 +18,11 @@ Implements:
      - Verifies Rekor's `Signed Tree Head` (`checkpoint`) ECDSA-P256 signature over
        `<origin>\\n<treeSize>\\n<base64(rootHash)>\\n`.
   3. Public Attempt-Index Audit (`audit_rekor_attempts_online`):
-     - Queries `/api/v1/index/retrieve` by the researcher's Rekor signing public key to
-       enumerate every attempt ever logged globally under that key, making hidden
-       file-drawer / cherry-picked runs mathematically detectable.
+     - Queries `/api/v1/index/retrieve` by the operator's declared/pinned Rekor ECDSA-P256
+       submission public key to enumerate every attempt logged under that submitter key.
+       Scope boundary: this detects omitted attempts submitted under the same pinned P-256
+       submitter key, and cannot detect attempts submitted under an undeclared fresh P-256
+       keypair (`key_dir`) or private runs never submitted to Rekor.
 """
 from __future__ import annotations
 
@@ -52,8 +55,21 @@ REKOR_PROD_PUBLIC_KEY_PEM = (
 REKOR_PROD_LOG_ID = "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d"
 REKOR_PRECOMMITMENT_SCHEMA = "sagrada.crux.rekor-precommitment/v1"
 REKOR_WITNESS_SCHEMA = "sagrada.crux.rekor-witness/v1"
+REKOR_MERKLE_BATCH_SCHEMA = "sagrada.rekor.merkle-batch/v1"
+BATCH_LEAF_DOMAIN = b"sagrada.rekor.batch.leaf.v1\x00"
+BATCH_NODE_DOMAIN = b"sagrada.rekor.batch.node.v1\x00"
 
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_B64URL_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+_ED25519_SMALL_ORDER = {
+    bytes.fromhex("0000000000000000000000000000000000000000000000000000000000000000"),
+    bytes.fromhex("0100000000000000000000000000000000000000000000000000000000000000"),
+    bytes.fromhex("26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05"),
+    bytes.fromhex("c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a"),
+    bytes.fromhex("ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+    bytes.fromhex("edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+    bytes.fromhex("eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+}
 
 
 class RekorVerificationError(ValueError):
@@ -67,6 +83,22 @@ def _b64url_encode(data: bytes) -> str:
 def _b64url_decode(s: str) -> bytes:
     pad = "=" * ((4 - (len(s) % 4)) % 4)
     return base64.urlsafe_b64decode(s + pad)
+
+
+def _b64url_decode_strict(s: Any, expect_len: int) -> bytes:
+    if not isinstance(s, str) or any(ch not in _B64URL_CHARS for ch in s):
+        raise RekorVerificationError("invalid base64url field")
+    expect_chars = (expect_len * 8 + 5) // 6
+    if len(s) != expect_chars:
+        raise RekorVerificationError("unexpected base64url length")
+    raw = base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+    if len(raw) != expect_len or _b64url_encode(raw) != s:
+        raise RekorVerificationError("non-canonical base64url encoding")
+    return raw
+
+
+def _is_ed25519_small_order(raw: bytes) -> bool:
+    return len(raw) == 32 and (raw[:31] + bytes([raw[31] & 0x7F])) in _ED25519_SMALL_ORDER
 
 
 def load_or_create_rekor_p256_keypair(key_dir: Path) -> tuple[ec.EllipticCurvePrivateKey, bytes]:
@@ -107,7 +139,7 @@ def build_signed_precommitment(
     """Construct an Ed25519-signed canonical precommitment envelope."""
     if not study_id or not isinstance(study_id, str):
         raise ValueError("study_id must be a non-empty string")
-    if not isinstance(attempt_index, int) or attempt_index < 1:
+    if not isinstance(attempt_index, int) or isinstance(attempt_index, bool) or attempt_index < 1:
         raise ValueError("attempt_index must be a positive integer >= 1")
     if not _HEX64_RE.match(prediction_sha256) or not _HEX64_RE.match(dataset_sha256):
         raise ValueError("prediction_sha256 and dataset_sha256 must be 64-char lowercase hex SHA-256 digests")
@@ -162,12 +194,101 @@ def verify_precommitment_signature(commitment: dict[str, Any], expected_ed25519_
         "schema": REKOR_PRECOMMITMENT_SCHEMA,
         "study_id": str(commitment.get("study_id") or ""),
     }
+    pub_raw = _b64url_decode_strict(pub_b64, 32)
+    sig_raw = _b64url_decode_strict(sig_b64, 64)
+    if _is_ed25519_small_order(pub_raw) or _is_ed25519_small_order(sig_raw[:32]):
+        raise RekorVerificationError("precommitment Ed25519 public key or R point is a small-order torsion point")
     try:
-        pub = ed25519.Ed25519PublicKey.from_public_bytes(_b64url_decode(pub_b64))
-        pub.verify(_b64url_decode(sig_b64), canonical_v2_bytes(core))
+        pub = ed25519.Ed25519PublicKey.from_public_bytes(pub_raw)
+        pub.verify(sig_raw, canonical_v2_bytes(core))
     except Exception as exc:
         raise RekorVerificationError(f"precommitment Ed25519 signature invalid: {exc}") from exc
     return sha256_hex(canonical_v2_bytes(commitment))
+
+
+def _batch_leaf_hash(commitment_sha256: str) -> bytes:
+    if not _HEX64_RE.match(commitment_sha256):
+        raise RekorVerificationError("invalid 64-hex commitment_sha256 in Merkle batch")
+    return hashlib.sha256(BATCH_LEAF_DOMAIN + bytes.fromhex(commitment_sha256)).digest()
+
+
+def build_merkle_batch_tree(commitment_shas: list[str]) -> tuple[str, list[list[dict[str, str]]]]:
+    """Build a domain-separated binary Merkle tree over `commitment_shas` (preserving index order).
+
+    Returns `(batch_root_sha256, branches_per_leaf)` where each branch is a list of
+    `{"side": "L" | "R", "sibling_sha256": "<64-hex>"}` steps from leaf to root.
+    """
+    if not commitment_shas:
+        raise ValueError("Merkle batch requires at least 1 commitment")
+    level: list[bytes] = [_batch_leaf_hash(h) for h in commitment_shas]
+    branches: list[list[dict[str, str]]] = [[] for _ in commitment_shas]
+    membership: list[list[int]] = [[idx] for idx in range(len(commitment_shas))]
+
+    while len(level) > 1:
+        next_level: list[bytes] = []
+        next_membership: list[list[int]] = []
+        i = 0
+        while i < len(level):
+            if i + 1 < len(level):
+                left_node, right_node = level[i], level[i + 1]
+                left_hex, right_hex = left_node.hex(), right_node.hex()
+                for orig_idx in membership[i]:
+                    branches[orig_idx].append({"side": "R", "sibling_sha256": right_hex})
+                for orig_idx in membership[i + 1]:
+                    branches[orig_idx].append({"side": "L", "sibling_sha256": left_hex})
+                parent = hashlib.sha256(BATCH_NODE_DOMAIN + left_node + right_node).digest()
+                next_level.append(parent)
+                next_membership.append(membership[i] + membership[i + 1])
+                i += 2
+            else:
+                next_level.append(level[i])
+                next_membership.append(membership[i])
+                i += 1
+        level = next_level
+        membership = next_membership
+
+    return level[0].hex(), branches
+
+
+def verify_merkle_batch_branch(commitment_sha256: str, merkle_batch: Any) -> str:
+    """Verify an individual commitment's inclusion inside a `sagrada.rekor.merkle-batch/v1` wave root."""
+    if not isinstance(merkle_batch, dict) or merkle_batch.get("schema") != REKOR_MERKLE_BATCH_SCHEMA:
+        raise RekorVerificationError("invalid merkle_batch schema")
+    leaf_count = merkle_batch.get("leaf_count")
+    leaf_index = merkle_batch.get("leaf_index")
+    batch_root = str(merkle_batch.get("batch_root_sha256") or "")
+    branch = merkle_batch.get("merkle_branch")
+    if (
+        not isinstance(leaf_count, int)
+        or isinstance(leaf_count, bool)
+        or not isinstance(leaf_index, int)
+        or isinstance(leaf_index, bool)
+        or leaf_count < 1
+        or leaf_index < 0
+        or leaf_index >= leaf_count
+        or not _HEX64_RE.match(batch_root)
+        or not isinstance(branch, list)
+        or len(branch) > 32
+    ):
+        raise RekorVerificationError("malformed merkle_batch metadata")
+
+    running = _batch_leaf_hash(commitment_sha256)
+    for step in branch:
+        if not isinstance(step, dict):
+            raise RekorVerificationError("merkle_branch step must be an object")
+        side = step.get("side")
+        sib_hex = str(step.get("sibling_sha256") or "")
+        if side not in ("L", "R") or not _HEX64_RE.match(sib_hex):
+            raise RekorVerificationError("invalid merkle_branch step side or sibling_sha256")
+        sib = bytes.fromhex(sib_hex)
+        if side == "L":
+            running = hashlib.sha256(BATCH_NODE_DOMAIN + sib + running).digest()
+        else:
+            running = hashlib.sha256(BATCH_NODE_DOMAIN + running + sib).digest()
+
+    if running.hex() != batch_root:
+        raise RekorVerificationError("merkle_batch branch root mismatch")
+    return batch_root
 
 
 def verify_rfc6962_merkle_inclusion(
@@ -179,7 +300,12 @@ def verify_rfc6962_merkle_inclusion(
     expected_root_hex: str,
 ) -> bool:
     """Pure RFC-6962 domain-separated (`0x00` leaf, `0x01` interior) Merkle inclusion check."""
-    if not isinstance(leaf_index, int) or not isinstance(tree_size, int):
+    if (
+        not isinstance(leaf_index, int)
+        or isinstance(leaf_index, bool)
+        or not isinstance(tree_size, int)
+        or isinstance(tree_size, bool)
+    ):
         return False
     if leaf_index < 0 or tree_size <= 0 or leaf_index >= tree_size:
         return False
@@ -212,6 +338,7 @@ def verify_rekor_entry_offline(
     *,
     expected_data_sha256: Optional[str] = None,
     rekor_public_key_pem: str = REKOR_PROD_PUBLIC_KEY_PEM,
+    max_allowed_integrated_time: Optional[int] = None,
 ) -> dict[str, Any]:
     """Verify a Rekor log entry bundle 100% offline (zero network sockets).
 
@@ -245,9 +372,19 @@ def verify_rekor_entry_offline(
     if (
         not isinstance(body_b64, str)
         or not isinstance(integrated_time, int)
+        or isinstance(integrated_time, bool)
         or not isinstance(virtual_log_index, int)
+        or isinstance(virtual_log_index, bool)
     ):
         raise RekorVerificationError("Rekor entry missing body, integratedTime, or logIndex")
+
+    if max_allowed_integrated_time is not None:
+        if not isinstance(max_allowed_integrated_time, int) or isinstance(max_allowed_integrated_time, bool):
+            raise RekorVerificationError("max_allowed_integrated_time cutoff must be an integer Unix timestamp")
+        if integrated_time >= max_allowed_integrated_time:
+            raise RekorVerificationError(
+                f"Rekor entry integratedTime {integrated_time} is at or after key-revocation cutoff {max_allowed_integrated_time}"
+            )
 
     ver = entry.get("verification")
     if not isinstance(ver, dict):
@@ -282,7 +419,9 @@ def verify_rekor_entry_offline(
     hashes_list = inc.get("hashes")
     if (
         not isinstance(shard_index, int)
+        or isinstance(shard_index, bool)
         or not isinstance(tree_size, int)
+        or isinstance(tree_size, bool)
         or not isinstance(hashes_list, list)
     ):
         raise RekorVerificationError("Rekor inclusionProof malformed")
@@ -374,6 +513,7 @@ def verify_rekor_witness_offline(
     expected_prediction_sha256: Optional[str] = None,
     expected_ed25519_pubkey: Optional[str] = None,
     rekor_public_key_pem: str = REKOR_PROD_PUBLIC_KEY_PEM,
+    max_allowed_integrated_time: Optional[int] = None,
 ) -> dict[str, Any]:
     """Verify a complete `witnesses/rekor.inclusion.json` document 100% offline."""
     if not isinstance(witness_doc, dict) or witness_doc.get("schema") != REKOR_WITNESS_SCHEMA:
@@ -388,7 +528,7 @@ def verify_rekor_witness_offline(
         raise RekorVerificationError("Rekor witness commitment_sha256 mismatch")
     if (
         expected_prediction_sha256 is not None
-        and commitment.get("prediction_sha256") != expected_prediction_sha256
+        and commitment.get("prediction_sha256") != expected_prediction_sha256.lower()
     ):
         raise RekorVerificationError(
             "Rekor witness prediction_sha256 does not match expected prediction hash"
@@ -396,12 +536,20 @@ def verify_rekor_witness_offline(
     entry = witness_doc.get("rekor_entry")
     if not isinstance(entry, dict):
         raise RekorVerificationError("Rekor witness missing rekor_entry")
+
+    expected_rekor_data_sha = commitment_sha
+    has_merkle_batch = "merkle_batch" in witness_doc
+    merkle_batch = witness_doc.get("merkle_batch")
+    if has_merkle_batch:
+        expected_rekor_data_sha = verify_merkle_batch_branch(commitment_sha, merkle_batch)
+
     res = verify_rekor_entry_offline(
         entry,
-        expected_data_sha256=commitment_sha,
+        expected_data_sha256=expected_rekor_data_sha,
         rekor_public_key_pem=rekor_public_key_pem,
+        max_allowed_integrated_time=max_allowed_integrated_time,
     )
-    return {
+    out = {
         **res,
         "study_id": commitment["study_id"],
         "attempt_index": commitment["attempt_index"],
@@ -411,6 +559,10 @@ def verify_rekor_witness_offline(
         "author_ed25519_pubkey": commitment["author_ed25519_pubkey"],
         "entry_uuid": str(witness_doc.get("entry_uuid") or ""),
     }
+    if has_merkle_batch and isinstance(merkle_batch, dict):
+        out["merkle_batch_root_sha256"] = expected_rekor_data_sha
+        out["merkle_batch_size"] = merkle_batch["leaf_count"]
+    return out
 
 
 def stamp_rekor_precommitment(
@@ -468,7 +620,6 @@ def stamp_rekor_precommitment(
         resp_map = json.loads(resp.read().decode("utf-8"))
 
     entry_uuid, rekor_entry = next(iter(resp_map.items()))
-    # If the initial POST response omits inclusionProof (rare shard race), fetch by UUID once
     if not rekor_entry.get("verification", {}).get("inclusionProof"):
         get_req = urllib.request.Request(
             f"{rekor_url.rstrip('/')}/api/v1/log/entries/{entry_uuid}",
@@ -488,7 +639,6 @@ def stamp_rekor_precommitment(
         "rekor_p256_public_key_pem": p256_pub_pem.decode("utf-8"),
         "rekor_entry": rekor_entry,
     }
-    # Verify offline immediately before returning!
     verify_rekor_witness_offline(
         witness_doc,
         expected_prediction_sha256=prediction_sha256,
@@ -497,14 +647,136 @@ def stamp_rekor_precommitment(
     return witness_doc
 
 
+def stamp_rekor_merkle_batch(
+    *,
+    batch_id: str,
+    specs: list[dict[str, Any]],
+    ed25519_priv_raw_or_b64: bytes | str,
+    key_dir: Path,
+    rekor_url: str = REKOR_DEFAULT_URL,
+    timeout_s: float = 25.0,
+) -> list[dict[str, Any]]:
+    """Anchor an entire wave of concurrent reactor precommitments (`1..N` studies) via
+    a single `hashedrekord` Merkle root on Sigstore `Rekor`, returning `N` individual,
+    self-contained, 100% offline-verifiable `sagrada.crux.rekor-witness/v1` documents."""
+    if not specs:
+        raise ValueError("stamp_rekor_merkle_batch requires at least one spec")
+
+    commitments: list[dict[str, Any]] = []
+    commitment_shas: list[str] = []
+    for sp in specs:
+        c = build_signed_precommitment(
+            study_id=str(sp["study_id"]),
+            attempt_index=int(sp["attempt_index"]),
+            prediction_sha256=str(sp["prediction_sha256"]),
+            dataset_sha256=str(sp["dataset_sha256"]),
+            ed25519_priv_raw_or_b64=ed25519_priv_raw_or_b64,
+        )
+        commitments.append(c)
+        commitment_shas.append(sha256_hex(canonical_v2_bytes(c)))
+
+    batch_root_sha, branches = build_merkle_batch_tree(commitment_shas)
+    if len(commitment_shas) == 1:
+        root_preimage = BATCH_LEAF_DOMAIN + bytes.fromhex(commitment_shas[0])
+    else:
+        level = [_batch_leaf_hash(h) for h in commitment_shas]
+        top_preimage = b""
+        while len(level) > 1:
+            nxt: list[bytes] = []
+            i = 0
+            while i < len(level):
+                if i + 1 < len(level):
+                    top_preimage = BATCH_NODE_DOMAIN + level[i] + level[i + 1]
+                    nxt.append(hashlib.sha256(top_preimage).digest())
+                    i += 2
+                else:
+                    nxt.append(level[i])
+                    i += 1
+            level = nxt
+        root_preimage = top_preimage
+
+    assert sha256_hex(root_preimage) == batch_root_sha
+    p256_priv, p256_pub_pem = load_or_create_rekor_p256_keypair(key_dir)
+    ecdsa_sig = p256_priv.sign(root_preimage, ec.ECDSA(hashes.SHA256()))
+
+    payload = {
+        "apiVersion": "0.0.1",
+        "kind": "hashedrekord",
+        "spec": {
+            "data": {
+                "hash": {
+                    "algorithm": "sha256",
+                    "value": batch_root_sha,
+                }
+            },
+            "signature": {
+                "content": base64.b64encode(ecdsa_sig).decode("ascii"),
+                "publicKey": {
+                    "content": base64.b64encode(p256_pub_pem).decode("ascii"),
+                },
+            },
+        },
+    }
+
+    req = urllib.request.Request(
+        f"{rekor_url.rstrip('/')}/api/v1/log/entries",
+        data=json.dumps(payload, sort_keys=True).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        resp_map = json.loads(resp.read().decode("utf-8"))
+
+    entry_uuid, rekor_entry = next(iter(resp_map.items()))
+    if not rekor_entry.get("verification", {}).get("inclusionProof"):
+        get_req = urllib.request.Request(
+            f"{rekor_url.rstrip('/')}/api/v1/log/entries/{entry_uuid}",
+            headers={"Accept": "application/json"},
+            method="GET",
+        )
+        with urllib.request.urlopen(get_req, timeout=timeout_s) as g_resp:
+            g_map = json.loads(g_resp.read().decode("utf-8"))
+            entry_uuid, rekor_entry = next(iter(g_map.items()))
+
+    witnesses: list[dict[str, Any]] = []
+    for idx, (c, c_sha, branch) in enumerate(zip(commitments, commitment_shas, branches)):
+        w_doc = {
+            "schema": REKOR_WITNESS_SCHEMA,
+            "rekor_origin": rekor_url.rstrip("/"),
+            "entry_uuid": entry_uuid,
+            "commitment_sha256": c_sha,
+            "commitment": c,
+            "merkle_batch": {
+                "batch_id": batch_id,
+                "batch_root_sha256": batch_root_sha,
+                "leaf_count": len(commitments),
+                "leaf_index": idx,
+                "merkle_branch": branch,
+                "schema": REKOR_MERKLE_BATCH_SCHEMA,
+            },
+            "rekor_p256_public_key_pem": p256_pub_pem.decode("utf-8"),
+            "rekor_entry": rekor_entry,
+        }
+        verify_rekor_witness_offline(
+            w_doc,
+            expected_prediction_sha256=c["prediction_sha256"],
+            expected_ed25519_pubkey=c["author_ed25519_pubkey"],
+        )
+        witnesses.append(w_doc)
+    return witnesses
+
+
 def audit_rekor_attempts_online(
     rekor_p256_public_key_pem: str,
     *,
     rekor_url: str = REKOR_DEFAULT_URL,
     timeout_s: float = 20.0,
 ) -> dict[str, Any]:
-    """Query Sigstore Rekor's public index for EVERY log entry ever submitted under
-    `rekor_p256_public_key_pem`, returning the complete global attempt count & UUID list."""
+    """Query Sigstore Rekor's `/api/v1/index/retrieve` endpoint for every log entry submitted
+    under `rekor_p256_public_key_pem`. Scope boundary: enumerates entries signed by this
+    declared P-256 submitter key only; cannot detect private unsubmitted runs or Rekor entries
+    submitted under an undeclared fresh P-256 keypair (`key_dir`) unless the submitter key
+    fingerprint was externally pre-committed before any attempt."""
     query = {
         "publicKey": {
             "format": "x509",

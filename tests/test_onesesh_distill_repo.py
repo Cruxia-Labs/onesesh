@@ -75,8 +75,11 @@ def test_distill_repo_end_to_end_with_crux_router_v2_and_collexiv(tmp_path: Path
     )
     assert (tmp_path / "sample-oss-repo.crux.tar.gz").is_file()
 
-    # Offline socket-blocked Collexiv audit (require_tsa=False for fast local test)
-    audit = audit_capsule_for_collexiv(cap_dir, require_tsa=False)
+    import json
+
+    cap_pub = json.loads((cap_dir / "manifest.json").read_text(encoding="utf-8"))["signer_public_key"]
+    # Offline socket-blocked Collexiv audit (require_tsa=False + local signer pubkey for synthetic test)
+    audit = audit_capsule_for_collexiv(cap_dir, require_tsa=False, trusted_pubkeys=[cap_pub])
     assert audit["ok"] is True, audit
     assert audit["verdict"] == "PEER_VERIFIED"
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "onesesh"
-version = "0.1.4"
+version = "0.1.5"
 description = "Local-first cryptographic research episode engine, .crux v2 capsule verifier, hybrid belief router, MCP IDE cloak, and Collexiv peer node"
 readme = "QUICKSTART.md"
 requires-python = ">=3.11"

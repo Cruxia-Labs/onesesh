@@ -3,6 +3,7 @@ and `collexiv_relay.py` (`1sesh collexiv relay-verify`)."""
 from __future__ import annotations
 
 import io
+import json
 from pathlib import Path
 import tarfile
 
@@ -86,7 +87,8 @@ def test_double_crux_collide_propose_cosign_settle_and_self_cosign_rejection(tmp
     assert settled["settlement"]["retracted_hypothesis"] == "H_A"
     assert settled["settlement"]["surviving_hypothesis"] == "H_B"
 
-    aud = audit_capsule_for_collexiv(cap_out, require_tsa=False)
+    cap_pub = json.loads((cap_out / "manifest.json").read_text(encoding="utf-8"))["signer_public_key"]
+    aud = audit_capsule_for_collexiv(cap_out, require_tsa=False, trusted_pubkeys=[cap_pub])
     assert aud["ok"] is True
     assert aud["causal_turns_verified"] == 1
 
@@ -149,10 +151,14 @@ def test_collexiv_relay_archive_fences_budget_caps_and_er1_counter_receipt(tmp_p
             if p.is_file():
                 tf.add(str(p), arcname=f"{cap_r.name}/{p.relative_to(cap_r).as_posix()}")
 
+    import json
+
+    relay_pub = json.loads((cap_r / "manifest.json").read_text(encoding="utf-8"))["signer_public_key"]
     rel_res = verify_and_replicate_submission(
         tar_r,
         relay_state_dir=tmp_path / "relay_state",
         require_tsa=False,
+        trusted_pubkeys=[relay_pub],
         run_gpu_replication=False,
     )
     assert rel_res["ok"] is True

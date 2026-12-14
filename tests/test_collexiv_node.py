@@ -45,6 +45,10 @@ def _make_base_capsule(tmp_path: Path, name: str, blob_doc: dict | None = None) 
     return cap_out
 
 
+def _capsule_pubkey(cap: Path) -> str:
+    return json.loads((cap / "manifest.json").read_text(encoding="utf-8"))["signer_public_key"]
+
+
 def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> None:
     clean_blob = {
         "schema": "sagrada.benchmark/v1",
@@ -56,16 +60,22 @@ def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> No
         },
     }
     base_cap = _make_base_capsule(tmp_path, "clean_base", clean_blob)
+    base_pub = _capsule_pubkey(base_cap)
 
-    # Clean baseline passes when TSA requirement is relaxed for offline synthetic unit test
-    clean_audit = audit_capsule_for_collexiv(base_cap, require_tsa=False)
+    # Stranger-signed capsule without --pubkey or Cruxia registry pin MUST be rejected!
+    unpinned_audit = audit_capsule_for_collexiv(base_cap, require_tsa=False)
+    assert unpinned_audit["ok"] is False
+    assert unpinned_audit["verdict"] == VERDICT_REJECTED
+
+    # Clean baseline passes when operator pins their trusted signer key and TSA is relaxed for synthetic test
+    clean_audit = audit_capsule_for_collexiv(base_cap, require_tsa=False, trusted_pubkeys=[base_pub])
     assert clean_audit["ok"] is True
     assert clean_audit["verdict"] == VERDICT_PEER_VERIFIED
 
     # Class 1: Missing RFC-3161 TSA witness when require_tsa=True -> REJECTED
     c1 = tmp_path / "adv1_missing_tsa.crux"
     shutil.copytree(base_cap, c1)
-    r1 = audit_capsule_for_collexiv(c1, require_tsa=True)
+    r1 = audit_capsule_for_collexiv(c1, require_tsa=True, trusted_pubkeys=[base_pub])
     assert r1["ok"] is False and r1["verdict"] == VERDICT_REJECTED
 
     # Class 2: Tampered / reordered ledger event in events/events.jsonl -> REJECTED
@@ -75,7 +85,7 @@ def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> No
     ev_lines = ev_p.read_text(encoding="utf-8").splitlines()
     ev_lines[1], ev_lines[2] = ev_lines[2], ev_lines[1]
     ev_p.write_text("\n".join(ev_lines) + "\n", encoding="utf-8")
-    r2 = audit_capsule_for_collexiv(c2, require_tsa=False)
+    r2 = audit_capsule_for_collexiv(c2, require_tsa=False, trusted_pubkeys=[base_pub])
     assert r2["ok"] is False and any("REJECTED_CRYPTO_OR_CAUSAL_INTEGRITY" in x for x in r2["reasons"])
 
     # Class 3: Neural benchmark omitting HONESTY.md deterministic floors -> REJECTED
@@ -84,7 +94,7 @@ def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> No
         "adv3_no_floor",
         {"schema": "sagrada.benchmark/v1", "neural_and_hybrid_arms": {"ModelA": {"overall_accuracy": 0.92}}},
     )
-    r3 = audit_capsule_for_collexiv(c3, require_tsa=False)
+    r3 = audit_capsule_for_collexiv(c3, require_tsa=False, trusted_pubkeys=[_capsule_pubkey(c3)])
     assert r3["ok"] is False and any("REJECTED_MISSING_DETERMINISTIC_FLOOR" in x for x in r3["reasons"])
 
     # Class 4: Smuggled `mind/manifest.json` inside `manifest.files` -> REJECTED
@@ -93,7 +103,7 @@ def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> No
     m4 = json.loads((c4 / "manifest.json").read_text(encoding="utf-8"))
     m4["files"]["mind/manifest.json"] = {"sha256": "0" * 64, "size_bytes": 2}
     (c4 / "manifest.json").write_text(json.dumps(m4, sort_keys=True), encoding="utf-8")
-    r4 = audit_capsule_for_collexiv(c4, require_tsa=False)
+    r4 = audit_capsule_for_collexiv(c4, require_tsa=False, trusted_pubkeys=[base_pub])
     assert r4["ok"] is False and any("REJECTED_HONESTY_MIND_ATTESTED" in x for x in r4["reasons"])
 
     # Class 5: Deterministic statistical recomputation mismatch (`delta_vs_best_overall_floor` lied!) -> REJECTED
@@ -108,7 +118,7 @@ def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> No
             },
         },
     )
-    r5 = audit_capsule_for_collexiv(c5, require_tsa=False)
+    r5 = audit_capsule_for_collexiv(c5, require_tsa=False, trusted_pubkeys=[_capsule_pubkey(c5)])
     assert r5["ok"] is False and any("REJECTED_RECOMPUTE_MISMATCH" in x for x in r5["reasons"])
 
     # Class 6: Owner PII / workstation home-path leak inside capsule -> REJECTED
@@ -116,7 +126,7 @@ def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> No
     shutil.copytree(base_cap, c6)
     canary_path = "/Us" + "ers/operator_dev/secret_note.txt"
     (c6 / "mind_note.txt").write_text(f"leaked workstation path {canary_path}\n", encoding="utf-8")
-    r6 = audit_capsule_for_collexiv(c6, require_tsa=False)
+    r6 = audit_capsule_for_collexiv(c6, require_tsa=False, trusted_pubkeys=[base_pub])
     assert r6["ok"] is False and any("REJECTED_PII_OR_SECRET_LEAK" in x for x in r6["reasons"])
 
     # Class 7: Cloud / API credential token leak inside capsule -> REJECTED
@@ -124,7 +134,7 @@ def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> No
     shutil.copytree(base_cap, c7)
     canary_key = "AK" + "IA" + "1234567890ABCDEF"
     (c7 / "cred_leak.txt").write_text(f"token={canary_key}\n", encoding="utf-8")
-    r7 = audit_capsule_for_collexiv(c7, require_tsa=False)
+    r7 = audit_capsule_for_collexiv(c7, require_tsa=False, trusted_pubkeys=[base_pub])
     assert r7["ok"] is False and any("REJECTED_PII_OR_SECRET_LEAK" in x for x in r7["reasons"])
 
     # Class 8: Cross-capsule `retract_instrument` cascade -> `NEEDS_REASSESSMENT` badge in registry!
@@ -138,12 +148,13 @@ def test_collexiv_8_adversarial_classes_and_retraction_dag(tmp_path: Path) -> No
         "upstream_retracts_scorer",
         {"schema": "sagrada.audit/v1", "retracted_instruments": ["inst:legacy_tiebreak_scorer"]},
     )
+    trusted_local = [base_pub, _capsule_pubkey(cap_downstream), _capsule_pubkey(cap_retractor)]
     reg_dir = tmp_path / "collexiv_reg"
-    ing1 = ingest_into_collexiv_registry(base_cap, reg_dir, require_tsa=False)
+    ing1 = ingest_into_collexiv_registry(base_cap, reg_dir, require_tsa=False, trusted_pubkeys=trusted_local)
     assert ing1["ok"] is True and ing1["peer_verified_count"] == 1
-    ing2 = ingest_into_collexiv_registry(cap_downstream, reg_dir, require_tsa=False)
+    ing2 = ingest_into_collexiv_registry(cap_downstream, reg_dir, require_tsa=False, trusted_pubkeys=trusted_local)
     assert ing2["peer_verified_count"] == 2 and ing2["needs_reassessment_count"] == 0
-    ing3 = ingest_into_collexiv_registry(cap_retractor, reg_dir, require_tsa=False)
+    ing3 = ingest_into_collexiv_registry(cap_retractor, reg_dir, require_tsa=False, trusted_pubkeys=trusted_local)
     assert ing3["registry_total"] == 3
     assert ing3["peer_verified_count"] == 2
     assert ing3["needs_reassessment_count"] == 1

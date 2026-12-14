@@ -22,13 +22,16 @@ from pathlib import Path
 import re
 import shutil
 import socket
-from typing import Any
+from typing import Any, Iterable
 
 from .onesesh_crux_capsule import (
     CapsuleVerificationError,
     HEAD_REKOR_WITNESS_REL,
     PRED_REKOR_WITNESS_REL,
+    SIGNER_TRUST_PINNED_CRUXIA,
+    SIGNER_TRUST_PINNED_EXTERNAL,
     forbid_network_in_current_thread,
+    open_crux_capsule_dir,
     verify_capsule,
 )
 from .onesesh_studio import discover_capsules
@@ -201,100 +204,140 @@ def audit_capsule_for_collexiv(
     *,
     require_tsa: bool = True,
     require_rekor: bool = False,
+    trusted_pubkeys: Iterable[str] | None = None,
+    allow_unpinned_signer: bool = False,
+    trusted_tsa_certs: Iterable[str | Path | bytes] | None = None,
+    allow_unpinned_tsa: bool = False,
 ) -> dict[str, Any]:
-    """Run Gates C1..C4 & C6 offline (with `socket.socket` monkey-blocked!) on a single `.crux` capsule."""
-    cpath = Path(capsule_dir).resolve()
+    """Run Gates C1..C4 & C6 offline (with `socket.socket` monkey-blocked!) on a `.crux`
+    directory, `.crux.tar.gz` archive, or `.bundle.json` browser bundle."""
+    raw_target = Path(capsule_dir)
+    target_label = raw_target.name
+    for suf in (".crux.tar.gz", ".tar.gz", ".tgz", ".bundle.json"):
+        if target_label.endswith(suf):
+            target_label = target_label[: -len(suf)] + ".crux"
+            break
+
     reasons: list[str] = []
     gates: dict[str, dict[str, Any]] = {}
 
-    if not cpath.is_dir() or not (cpath / "manifest.json").is_file():
+    try:
+        with forbid_network_in_current_thread("Collexiv verification forbids network access!"):
+            with open_crux_capsule_dir(raw_target) as (cpath, container_format):
+                if not cpath.is_dir() or not (cpath / "manifest.json").is_file():
+                    return {
+                        "ok": False,
+                        "verdict": VERDICT_REJECTED,
+                        "capsule_id": target_label,
+                        "reasons": ["Missing manifest.json in capsule target"],
+                        "gates": {},
+                    }
+
+                manifest_bytes = (cpath / "manifest.json").read_bytes()
+                manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+                manifest = json.loads(manifest_bytes)
+
+                # Gate C4: Hygiene (run first so secrets/PII never enter downstream indices)
+                hygiene_hits = _scan_capsule_hygiene(cpath)
+                gates["C4_hygiene_zero_pii_secrets"] = {"passed": len(hygiene_hits) == 0, "hits": hygiene_hits}
+                if hygiene_hits:
+                    reasons.extend(f"REJECTED_PII_OR_SECRET_LEAK: {h}" for h in hygiene_hits[:5])
+
+                # Gate C2 & C3: HONESTY.md & Deterministic Statistical Recomputation
+                c2_errs, c3_errs, extracted = _audit_honesty_and_recompute_blobs(cpath, manifest)
+                gates["C2_honesty_mind_and_floors"] = {"passed": len(c2_errs) == 0, "errors": c2_errs}
+                gates["C3_deterministic_recomputation"] = {
+                    "passed": len(c3_errs) == 0,
+                    "blobs_recomputed": extracted["blobs_recomputed"],
+                    "errors": c3_errs,
+                }
+                reasons.extend(c2_errs)
+                reasons.extend(c3_errs)
+
+                # Gate C1 & Gate C6: Socket-blocked Cryptographic, Causal (`prediction < start < result`),
+                # Pinned Cruxia Signer Registry (or caller `--pubkey`), Pinned DigiCert RFC-3161 TSA,
+                # and Sigstore Rekor Public Merkle Inclusion verification!
+                c1_ver: dict[str, Any] = {}
+                has_rekor_files = (cpath / PRED_REKOR_WITNESS_REL).is_file() or (cpath / HEAD_REKOR_WITNESS_REL).is_file()
+                c6_ok = True
+                c6_detail: dict[str, Any] = {"present": has_rekor_files, "witnesses": {}}
+                try:
+                    rcpt_path = cpath / "receipts" / "capsule.er1.json"
+                    if not rcpt_path.is_file():
+                        raise CapsuleVerificationError("Missing receipts/capsule.er1.json")
+                    enforce_cruxia_pin = trusted_pubkeys is None and not allow_unpinned_signer
+                    c1_ver = verify_capsule(
+                        cpath,
+                        trusted_pubkeys=trusted_pubkeys,
+                        require_tsa=require_tsa,
+                        require_rekor=require_rekor,
+                        require_cruxia_pin=enforce_cruxia_pin,
+                        trusted_tsa_certs=trusted_tsa_certs,
+                        allow_unpinned_tsa=allow_unpinned_tsa,
+                    )
+                    signer_trust = c1_ver.get("signer_trust")
+                    if enforce_cruxia_pin and signer_trust != SIGNER_TRUST_PINNED_CRUXIA:
+                        raise CapsuleVerificationError(
+                            f"Collexiv PEER_VERIFIED requires signer_trust == {SIGNER_TRUST_PINNED_CRUXIA!r} "
+                            f"or caller --pubkey (got {signer_trust!r})"
+                        )
+                    if trusted_pubkeys is not None and signer_trust not in (
+                        SIGNER_TRUST_PINNED_CRUXIA,
+                        SIGNER_TRUST_PINNED_EXTERNAL,
+                    ):
+                        raise CapsuleVerificationError(
+                            f"Collexiv PEER_VERIFIED requires pinned signer trust (got {signer_trust!r})"
+                        )
+                    c1_ok = bool(c1_ver.get("ok"))
+                    c6_detail["witnesses"] = c1_ver.get("rekor_witnesses") or {}
+                except Exception as exc:
+                    err_msg = str(exc)
+                    if "Rekor" in err_msg:
+                        c1_ok = False
+                        c6_ok = False
+                        c6_detail["error"] = err_msg
+                        reasons.append(f"REJECTED_SIGSTORE_REKOR_TRANSPARENCY: {err_msg}")
+                    else:
+                        c1_ok = False
+                        if require_rekor and not has_rekor_files:
+                            c6_ok = False
+                            c6_detail["error"] = "Sigstore Rekor witness required"
+                        reasons.append(f"REJECTED_CRYPTO_OR_CAUSAL_INTEGRITY: {err_msg}")
+                    c1_ver = {"ok": False, "error": err_msg}
+
+                gates["C1_crypto_causal_and_tsa"] = {"passed": c1_ok, "detail": c1_ver}
+                gates["C6_sigstore_rekor_transparency"] = {"passed": c6_ok, **c6_detail}
+
+                cap_id_out = cpath.name if container_format == "crux_dir" else target_label
+                admitted = len(reasons) == 0
+                return {
+                    "ok": admitted,
+                    "verdict": VERDICT_PEER_VERIFIED if admitted else VERDICT_REJECTED,
+                    "container_format": container_format,
+                    "capsule_id": cap_id_out,
+                    "episode_id": manifest.get("episode_id", Path(cap_id_out).stem),
+                    "authority_generation": manifest.get("authority_generation", manifest.get("generation")),
+                    "manifest_sha256": manifest_sha256,
+                    "ledger_head": c1_ver.get("ledger_head", c1_ver.get("head")),
+                    "er1_receipt_hash": c1_ver.get("receipt_hash"),
+                    "signer_public_key": c1_ver.get("signer_public_key"),
+                    "signer_trust": c1_ver.get("signer_trust"),
+                    "events_verified": c1_ver.get("events_verified", c1_ver.get("sequence", 0)),
+                    "causal_turns_verified": c1_ver.get("causal_turns_verified", c1_ver.get("causal_turns", 0)),
+                    "tsa_witnesses": c1_ver.get("tsa_witnesses"),
+                    "rekor_witnesses": c1_ver.get("rekor_witnesses"),
+                    "metadata": extracted,
+                    "gates": gates,
+                    "reasons": reasons,
+                }
+    except Exception as outer_exc:
         return {
             "ok": False,
             "verdict": VERDICT_REJECTED,
-            "capsule_id": cpath.name,
-            "reasons": ["Missing manifest.json in capsule directory"],
+            "capsule_id": target_label,
+            "reasons": [f"REJECTED_CONTAINER_OR_TARGET: {outer_exc}"],
             "gates": {},
         }
-
-    manifest_bytes = (cpath / "manifest.json").read_bytes()
-    manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
-    manifest = json.loads(manifest_bytes)
-
-    # Gate C4: Hygiene (run first so secrets/PII never enter downstream indices)
-    hygiene_hits = _scan_capsule_hygiene(cpath)
-    gates["C4_hygiene_zero_pii_secrets"] = {"passed": len(hygiene_hits) == 0, "hits": hygiene_hits}
-    if hygiene_hits:
-        reasons.extend(f"REJECTED_PII_OR_SECRET_LEAK: {h}" for h in hygiene_hits[:5])
-
-    # Gate C2 & C3: HONESTY.md & Deterministic Statistical Recomputation
-    c2_errs, c3_errs, extracted = _audit_honesty_and_recompute_blobs(cpath, manifest)
-    gates["C2_honesty_mind_and_floors"] = {"passed": len(c2_errs) == 0, "errors": c2_errs}
-    gates["C3_deterministic_recomputation"] = {
-        "passed": len(c3_errs) == 0,
-        "blobs_recomputed": extracted["blobs_recomputed"],
-        "errors": c3_errs,
-    }
-    reasons.extend(c2_errs)
-    reasons.extend(c3_errs)
-
-    # Gate C1 & Gate C6: Socket-blocked Cryptographic, Causal (`prediction < start < result`),
-    # RFC-3161 TSA, and Sigstore Rekor Public Merkle Inclusion verification!
-    c1_ver: dict[str, Any] = {}
-    has_rekor_files = (cpath / PRED_REKOR_WITNESS_REL).is_file() or (cpath / HEAD_REKOR_WITNESS_REL).is_file()
-    c6_ok = True
-    c6_detail: dict[str, Any] = {"present": has_rekor_files, "witnesses": {}}
-    try:
-        with forbid_network_in_current_thread("Collexiv verification forbids network access!"):
-            rcpt_path = cpath / "receipts" / "capsule.er1.json"
-            if not rcpt_path.is_file():
-                raise CapsuleVerificationError("Missing receipts/capsule.er1.json")
-            rcpt = json.loads(rcpt_path.read_bytes())
-            pub = rcpt["signature"]["public_key"]
-            c1_ver = verify_capsule(
-                cpath,
-                trusted_pubkeys=[pub],
-                require_tsa=require_tsa,
-                require_rekor=require_rekor,
-            )
-            c1_ok = bool(c1_ver.get("ok"))
-            c6_detail["witnesses"] = c1_ver.get("rekor_witnesses") or {}
-    except Exception as exc:
-        err_msg = str(exc)
-        if "Rekor" in err_msg:
-            c1_ok = False
-            c6_ok = False
-            c6_detail["error"] = err_msg
-            reasons.append(f"REJECTED_SIGSTORE_REKOR_TRANSPARENCY: {err_msg}")
-        else:
-            c1_ok = False
-            if require_rekor and not has_rekor_files:
-                c6_ok = False
-                c6_detail["error"] = "Sigstore Rekor witness required"
-            reasons.append(f"REJECTED_CRYPTO_OR_CAUSAL_INTEGRITY: {err_msg}")
-        c1_ver = {"ok": False, "error": err_msg}
-
-    gates["C1_crypto_causal_and_tsa"] = {"passed": c1_ok, "detail": c1_ver}
-    gates["C6_sigstore_rekor_transparency"] = {"passed": c6_ok, **c6_detail}
-
-    admitted = len(reasons) == 0
-    return {
-        "ok": admitted,
-        "verdict": VERDICT_PEER_VERIFIED if admitted else VERDICT_REJECTED,
-        "capsule_id": cpath.name,
-        "episode_id": manifest.get("episode_id", cpath.stem),
-        "authority_generation": manifest.get("authority_generation", manifest.get("generation")),
-        "manifest_sha256": manifest_sha256,
-        "ledger_head": c1_ver.get("ledger_head", c1_ver.get("head")),
-        "er1_receipt_hash": c1_ver.get("receipt_hash"),
-        "signer_public_key": c1_ver.get("signer_public_key"),
-        "events_verified": c1_ver.get("events_verified", c1_ver.get("sequence", 0)),
-        "causal_turns_verified": c1_ver.get("causal_turns_verified", c1_ver.get("causal_turns", 0)),
-        "tsa_witnesses": c1_ver.get("tsa_witnesses"),
-        "rekor_witnesses": c1_ver.get("rekor_witnesses"),
-        "metadata": extracted,
-        "gates": gates,
-        "reasons": reasons,
-    }
 
 
 def _recompute_registry_dag(index_doc: dict[str, Any]) -> None:
@@ -331,9 +374,13 @@ def ingest_into_collexiv_registry(
     require_tsa: bool = True,
     require_rekor: bool = False,
     copy_capsules: bool = False,
+    trusted_pubkeys: Iterable[str] | None = None,
+    allow_unpinned_signer: bool = False,
+    trusted_tsa_certs: Iterable[str | Path | bytes] | None = None,
+    allow_unpinned_tsa: bool = False,
 ) -> dict[str, Any]:
-    """Audit one `.crux` capsule or a directory tree of capsules and admit passing capsules
-    into a local static `Collexiv` registry, recomputing the Gate C5 retraction DAG."""
+    """Audit one `.crux` capsule (or archive/bundle) or a directory tree of capsules and admit
+    passing capsules into a local static `Collexiv` registry, recomputing the Gate C5 retraction DAG."""
     reg = Path(registry_dir).resolve()
     reg.mkdir(parents=True, exist_ok=True)
     idx_path = reg / "index.json"
@@ -349,9 +396,13 @@ def ingest_into_collexiv_registry(
             "capsules": [],
         }
 
+    target_p = Path(target)
     candidates = discover_capsules(target)
-    if not candidates and Path(target).is_dir():
-        candidates = [Path(target).resolve()]
+    if not candidates and target_p.is_file():
+        candidates = [target_p.resolve()]
+    elif not candidates and target_p.is_dir():
+        archive_cands = sorted(target_p.rglob("*.crux.tar.gz")) + sorted(target_p.rglob("*.bundle.json"))
+        candidates = archive_cands if archive_cands else [target_p.resolve()]
 
     admitted_ids: list[str] = []
     rejected_reports: list[dict[str, Any]] = []
@@ -362,16 +413,21 @@ def ingest_into_collexiv_registry(
             cpath,
             require_tsa=require_tsa,
             require_rekor=require_rekor,
+            trusted_pubkeys=trusted_pubkeys,
+            allow_unpinned_signer=allow_unpinned_signer,
+            trusted_tsa_certs=trusted_tsa_certs,
+            allow_unpinned_tsa=allow_unpinned_tsa,
         )
         if not audit["ok"]:
             rejected_reports.append(audit)
             continue
         if copy_capsules:
-            dst = reg / "capsules" / cpath.name
-            if dst.exists():
-                shutil.rmtree(dst)
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(cpath, dst)
+            with open_crux_capsule_dir(cpath) as (src_dir, _fmt):
+                dst = reg / "capsules" / audit["capsule_id"]
+                if dst.exists():
+                    shutil.rmtree(dst)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(src_dir, dst)
         by_id[audit["capsule_id"]] = audit
         admitted_ids.append(audit["capsule_id"])
 

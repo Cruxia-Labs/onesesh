@@ -16,6 +16,7 @@ import platform
 import secrets
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -29,7 +30,12 @@ from .onesesh_crux_capsule import (
     CapsuleVerificationError,
     canonical_v2_bytes,
     export_capsule,
+    forbid_network_in_current_thread,
     generate_ed25519_keypair,
+    open_crux_capsule_dir,
+    rust_event_head,
+    rust_genesis_head,
+    rust_request_hash,
     sha256_hex,
     verify_capsule,
     _b64url_encode,
@@ -161,8 +167,283 @@ def _read_operator_minutes_summary(root: Path) -> dict[str, Any]:
     }
 
 
+def _init_embedded_sqlite_db(db_path: Path, generation: str) -> str:
+    genesis = rust_genesis_head(generation)
+    con = sqlite3.connect(db_path)
+    try:
+        con.executescript(
+            """
+            CREATE TABLE store_meta (
+              singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+              schema_version INTEGER NOT NULL,
+              generation TEXT NOT NULL,
+              sequence INTEGER NOT NULL CHECK(sequence>=0),
+              head TEXT NOT NULL
+            );
+            CREATE TABLE events (
+              sequence INTEGER PRIMARY KEY CHECK(sequence>0),
+              command_id TEXT NOT NULL UNIQUE,
+              request_hash TEXT NOT NULL,
+              previous_head TEXT NOT NULL,
+              event_json TEXT NOT NULL,
+              head TEXT NOT NULL UNIQUE
+            );
+            CREATE TABLE entities (
+              key TEXT PRIMARY KEY,
+              kind TEXT NOT NULL,
+              version INTEGER NOT NULL CHECK(version>0),
+              data_json TEXT NOT NULL,
+              updated_sequence INTEGER NOT NULL REFERENCES events(sequence)
+            );
+            CREATE TABLE command_receipts (
+              command_id TEXT PRIMARY KEY REFERENCES events(command_id),
+              request_hash TEXT NOT NULL,
+              sequence INTEGER NOT NULL UNIQUE REFERENCES events(sequence),
+              head TEXT NOT NULL,
+              outcome_json TEXT NOT NULL
+            );
+            """
+        )
+        con.execute(
+            "INSERT INTO store_meta (singleton, schema_version, generation, sequence, head) VALUES (1, 22, ?, 0, ?)",
+            (generation, genesis),
+        )
+        con.commit()
+    finally:
+        con.close()
+    Path(f"{db_path}.artifacts").mkdir(parents=True, exist_ok=True)
+    return genesis
+
+
+class _EmbeddedInfoClient:
+    def __init__(self, db_path: Path):
+        self._db_path = db_path
+
+    def info(self) -> dict[str, Any]:
+        con = sqlite3.connect(self._db_path)
+        try:
+            row = con.execute(
+                "SELECT schema_version, generation, sequence, head FROM store_meta WHERE singleton=1"
+            ).fetchone()
+            assert row is not None
+            return {
+                "schema_version": int(row[0]),
+                "generation": str(row[1]),
+                "sequence": int(row[2]),
+                "head": str(row[3]),
+            }
+        finally:
+            con.close()
+
+
+def _embedded_apply_command(db_path: Path, env: dict[str, Any]) -> dict[str, Any]:
+    con = sqlite3.connect(db_path)
+    try:
+        meta = con.execute(
+            "SELECT schema_version, generation, sequence, head FROM store_meta WHERE singleton=1"
+        ).fetchone()
+        assert meta is not None
+        schema_ver, generation, cur_seq, prev_head = int(meta[0]), str(meta[1]), int(meta[2]), str(meta[3])
+
+        for k, exp_v in (env.get("preconditions") or {}).items():
+            row = con.execute("SELECT version FROM entities WHERE key=?", (k,)).fetchone()
+            act_v = int(row[0]) if row else 0
+            if act_v != int(exp_v):
+                raise RuntimeError(f"precondition mismatch on {k}: expected {exp_v}, got {act_v}")
+
+        def _cur_ent(key: str) -> tuple[int, dict[str, Any]]:
+            r = con.execute("SELECT version, data_json FROM entities WHERE key=?", (key,)).fetchone()
+            if r is None:
+                return 0, {}
+            return int(r[0]), json.loads(r[1])
+
+        ctype = str(env["type"])
+        pl = dict(env.get("payload") or {})
+        writes: list[dict[str, Any]] = []
+        outcome: dict[str, Any] = {"ok": True}
+
+        if ctype == "session.create":
+            sid = str(pl["session_id"])
+            key = f"session:{sid}"
+            v = _cur_ent(key)[0] + 1
+            writes.append({"key": key, "kind": "session", "version": v, "data": {"session_id": sid}})
+            outcome = {"entity_key": key, "version": v}
+        elif ctype == "authority.install":
+            bid = str(pl["budget_id"])
+            key = f"budget:{bid}"
+            v = _cur_ent(key)[0] + 1
+            app_sha = str(pl["approval_sha256"])
+            art_p = Path(f"{db_path}.artifacts") / app_sha[:2] / app_sha
+            app_doc = json.loads(art_p.read_bytes()) if art_p.is_file() else {}
+            ceil_n = int(app_doc.get("ceiling_nano_usd", 25_000_000_000))
+            rel_n = int(app_doc.get("released_nano_usd", ceil_n))
+            writes.append(
+                {
+                    "key": key,
+                    "kind": "budget",
+                    "version": v,
+                    "data": {
+                        "approval_sha256": app_sha,
+                        "authority": {"ceiling_nano_usd": ceil_n, "released_nano_usd": rel_n},
+                        "budget_id": bid,
+                        "totals": {"nominal_reservation_nano_usd": "0", "reserved_nano_usd": "0", "spent_nano_usd": "0"},
+                    },
+                }
+            )
+            outcome = {"budget_id": bid, "dispatch_authorized": False, "version": v}
+        elif ctype == "profile.enroll":
+            spec = dict(pl["spec"])
+            pid = str(spec["profile_id"])
+            key = f"instrument_profile:{pid}"
+            v = _cur_ent(key)[0] + 1
+            p_sha = str(pl["expected_profile_sha256"])
+            writes.append(
+                {
+                    "key": key,
+                    "kind": "instrument_profile",
+                    "version": v,
+                    "data": {"profile_sha256": p_sha, "spec": spec, "status": "active"},
+                }
+            )
+            outcome = {"entity_key": key, "version": v}
+        elif ctype == "investigation.create":
+            iid = str(pl["investigation_id"])
+            key = f"investigation:{iid}"
+            v = _cur_ent(key)[0] + 1
+            writes.append(
+                {
+                    "key": key,
+                    "kind": "investigation",
+                    "version": v,
+                    "data": {
+                        "accepted_plan_sha256": None,
+                        "investigation_id": iid,
+                        "mode": "exploration",
+                        "question": str(pl["question"]),
+                        "session_id": str(pl["session_id"]),
+                    },
+                }
+            )
+            outcome = {"entity_key": key, "version": v}
+        elif ctype == "session.set_focus":
+            sid = str(pl["session_id"])
+            iid = str(pl["investigation_id"])
+            key = f"session_focus:{sid}"
+            old_v, old_d = _cur_ent(key)
+            v = old_v + 1
+            writes.append(
+                {"key": key, "kind": "session_focus", "version": v, "data": {"investigation_id": iid, "session_id": sid}}
+            )
+            outcome = {
+                "entity_key": key,
+                "investigation_id": iid,
+                "previous_investigation_id": old_d.get("investigation_id"),
+                "session_id": sid,
+                "version": v,
+            }
+        elif ctype == "plan.accept":
+            iid = str(pl["investigation_id"])
+            key = f"investigation:{iid}"
+            old_v, old_d = _cur_ent(key)
+            v = old_v + 1
+            new_d = dict(old_d, accepted_plan_sha256=str(pl["plan_sha256"]))
+            writes.append({"key": key, "kind": "investigation", "version": v, "data": new_d})
+            outcome = {"entity_key": key, "version": v}
+        elif ctype == "investigation.mode":
+            iid = str(pl["investigation_id"])
+            key = f"investigation:{iid}"
+            old_v, old_d = _cur_ent(key)
+            v = old_v + 1
+            new_d = dict(old_d, mode=str(pl["mode"]))
+            writes.append({"key": key, "kind": "investigation", "version": v, "data": new_d})
+            outcome = {"entity_key": key, "version": v}
+        elif ctype == "science.grant":
+            gid = str(pl["grant_id"])
+            key = f"scientific_grant:{gid}"
+            v = _cur_ent(key)[0] + 1
+            art_sha = str(pl["artifact_sha256"])
+            art_p = Path(f"{db_path}.artifacts") / art_sha[:2] / art_sha
+            sz = art_p.stat().st_size if art_p.is_file() else 0
+            writes.append(
+                {
+                    "key": key,
+                    "kind": "scientific_grant",
+                    "version": v,
+                    "data": {
+                        "active": bool(pl.get("active", True)),
+                        "artifact_sha256": art_sha,
+                        "grant_id": gid,
+                        "investigation_id": str(pl["investigation_id"]),
+                        "size_bytes": sz,
+                    },
+                }
+            )
+            outcome = {"entity_key": key, "version": v}
+        elif ctype.startswith("queue."):
+            qid = str(pl["item_id"])
+            key = f"queue:{qid}"
+            old_v, old_d = _cur_ent(key)
+            v = old_v + 1
+            stage = ctype.split(".", 1)[1]
+            status_map = {"enqueue": "queued", "prepare": "prepared", "consume": "consuming", "return": str(pl.get("status", "returned"))}
+            new_d = {**old_d, **pl, "status": status_map.get(stage, stage)}
+            writes.append({"key": key, "kind": "queue_item", "version": v, "data": new_d})
+            outcome = {"entity_key": key, "external_dispatch_authorized": False, "version": v}
+        else:
+            key = f"command:{env['command_id']}"
+            v = _cur_ent(key)[0] + 1
+            writes.append({"key": key, "kind": "command_record", "version": v, "data": pl})
+            outcome = {"entity_key": key, "version": v}
+
+        next_seq = cur_seq + 1
+        req_hash = rust_request_hash(env)
+        ev = {
+            "command": env,
+            "generation": generation,
+            "outcome": outcome,
+            "previous_head": prev_head,
+            "request_hash": req_hash,
+            "schema_version": schema_ver,
+            "sequence": next_seq,
+            "writes": writes,
+        }
+        ev_bytes = canonical_v2_bytes(ev)
+        new_head = rust_event_head(ev_bytes)
+        con.execute(
+            "INSERT INTO events (sequence, command_id, request_hash, previous_head, event_json, head) VALUES (?, ?, ?, ?, ?, ?)",
+            (next_seq, str(env["command_id"]), req_hash, prev_head, ev_bytes.decode("utf-8"), new_head),
+        )
+        for w in writes:
+            d_json = canonical_v2_bytes(w["data"]).decode("utf-8")
+            con.execute(
+                """
+                INSERT INTO entities (key, kind, version, data_json, updated_sequence)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                  kind=excluded.kind,
+                  version=excluded.version,
+                  data_json=excluded.data_json,
+                  updated_sequence=excluded.updated_sequence
+                """,
+                (w["key"], w["kind"], int(w["version"]), d_json, next_seq),
+            )
+        con.execute(
+            "INSERT INTO command_receipts (command_id, request_hash, sequence, head, outcome_json) VALUES (?, ?, ?, ?, ?)",
+            (str(env["command_id"]), req_hash, next_seq, new_head, canonical_v2_bytes(outcome).decode("utf-8")),
+        )
+        con.execute(
+            "UPDATE store_meta SET sequence=?, head=? WHERE singleton=1",
+            (next_seq, new_head),
+        )
+        con.commit()
+        return {"sequence": next_seq, "head": new_head, "outcome": outcome}
+    finally:
+        con.close()
+
+
 class WorkspaceContext:
-    """Local `1sesh` workspace wrapper around a single unchanged `labd` authority."""
+    """Local `1sesh` workspace wrapper around a single unchanged `labd` authority
+    (with seamless pure-Python embedded SQLite ledger fallback when `labd` is absent)."""
 
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
@@ -171,6 +452,10 @@ class WorkspaceContext:
             raise FileNotFoundError(f"Not an initialized 1sesh workspace: {self.root}")
         self.meta = json.loads(self.meta_path.read_text(encoding="utf-8"))
         self.token = (self.root / "token").read_text(encoding="utf-8").strip()
+
+    @property
+    def is_embedded(self) -> bool:
+        return self.meta.get("backend_mode") == "embedded_sqlite"
 
     def save_meta(self) -> None:
         self.meta_path.write_text(json.dumps(self.meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -184,6 +469,8 @@ class WorkspaceContext:
         return self.root / "state" / "lab.sqlite3"
 
     def ensure_daemon(self) -> None:
+        if self.is_embedded:
+            return
         parsed = urlsplit(self.url)
         host = parsed.hostname or "127.0.0.1"
         port = parsed.port or 8765
@@ -228,6 +515,8 @@ class WorkspaceContext:
         raise RuntimeError("Timed out waiting for local labd daemon on " + self.url)
 
     def stop_daemon(self) -> bool:
+        if self.is_embedded:
+            return False
         pid = self.meta.get("daemon_pid")
         if not pid:
             return False
@@ -243,7 +532,9 @@ class WorkspaceContext:
         except OSError:
             return False
 
-    def client(self) -> RustLabClient:
+    def client(self) -> RustLabClient | _EmbeddedInfoClient:
+        if self.is_embedded:
+            return _EmbeddedInfoClient(self.db_path)
         self.ensure_daemon()
         return RustLabClient(self.url, token=self.token, timeout=30.0)
 
@@ -272,6 +563,11 @@ class WorkspaceContext:
 
     def retain_blob(self, raw: bytes) -> str:
         digest = sha256_hex(raw)
+        if self.is_embedded:
+            dst = Path(f"{self.db_path}.artifacts") / digest[:2] / digest
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(raw)
+            return digest
         status, resp = self.raw_http(
             "POST",
             "/v2/artifacts/bytes",
@@ -286,6 +582,16 @@ class WorkspaceContext:
         return digest
 
     def read_blob(self, digest: str) -> bytes:
+        if self.is_embedded:
+            p = Path(f"{self.db_path}.artifacts") / digest[:2] / digest
+            if not p.is_file():
+                p = Path(f"{self.db_path}.artifacts") / digest
+            if not p.is_file():
+                raise RuntimeError(f"read_blob {digest} missing")
+            resp = p.read_bytes()
+            if sha256_hex(resp) != digest:
+                raise RuntimeError("read_blob digest mismatch")
+            return resp
         status, resp = self.raw_http("GET", f"/v2/artifacts/{digest}")
         if status != 200:
             raise RuntimeError(f"read_blob {digest} failed ({status})")
@@ -294,6 +600,13 @@ class WorkspaceContext:
         return resp
 
     def entity_version(self, key: str) -> int:
+        if self.is_embedded:
+            con = sqlite3.connect(self.db_path)
+            try:
+                row = con.execute("SELECT version FROM entities WHERE key=?", (key,)).fetchone()
+                return int(row[0]) if row else 0
+            finally:
+                con.close()
         status, resp = self.raw_http("GET", f"/v2/entities/{key}")
         if status == 404:
             return 0
@@ -302,6 +615,15 @@ class WorkspaceContext:
         return int(json.loads(resp)["version"])
 
     def entity_data(self, key: str) -> dict[str, Any]:
+        if self.is_embedded:
+            con = sqlite3.connect(self.db_path)
+            try:
+                row = con.execute("SELECT data_json FROM entities WHERE key=?", (key,)).fetchone()
+                if row is None:
+                    raise RuntimeError(f"entity {key} missing (404)")
+                return json.loads(row[0])
+            finally:
+                con.close()
         status, resp = self.raw_http("GET", f"/v2/entities/{key}")
         if status != 200:
             raise RuntimeError(f"entity {key} missing ({status})")
@@ -324,6 +646,8 @@ class WorkspaceContext:
             "type": command_type,
             "payload": payload,
         }
+        if self.is_embedded:
+            return _embedded_apply_command(self.db_path, env)
         status, resp = self.raw_http("POST", route, body=canonical_v2_bytes(env))
         if status != 200:
             raise RuntimeError(
@@ -385,21 +709,38 @@ def cmd_init(args: argparse.Namespace) -> dict[str, Any]:
         raise RuntimeError(f"Workspace already initialized at {root}")
 
     op_cfg = load_operator_config()
-    labd_bin = _find_labd_binary(args.labd_bin)
-    labd_sha = sha256_hex(labd_bin.read_bytes())
-
     state_dir = root / "state"
     state_dir.mkdir(mode=0o700, exist_ok=True)
     db_path = state_dir / "lab.sqlite3"
     gen = args.generation or f"onesesh-local-{secrets.token_hex(4)}"
 
-    res = subprocess.run(
-        [str(labd_bin), "init", "--db", str(db_path), "--generation", gen],
-        capture_output=True,
-        text=True,
-    )
-    if res.returncode != 0:
-        raise RuntimeError(f"labd init failed: {res.stderr}")
+    labd_bin: Optional[Path] = None
+    tiny_deps = None
+    if args.labd_bin:
+        labd_bin = _find_labd_binary(args.labd_bin)
+        tiny_deps = _lazy_tiny_deps()
+    else:
+        try:
+            labd_bin = _find_labd_binary(None)
+            tiny_deps = _lazy_tiny_deps()
+        except (FileNotFoundError, ImportError, ModuleNotFoundError):
+            labd_bin = None
+            tiny_deps = None
+
+    use_embedded = labd_bin is None or tiny_deps is None
+    if use_embedded:
+        _init_embedded_sqlite_db(db_path, gen)
+        labd_sha = "embedded-python-sqlite-v22"
+    else:
+        assert labd_bin is not None
+        labd_sha = sha256_hex(labd_bin.read_bytes())
+        res = subprocess.run(
+            [str(labd_bin), "init", "--db", str(db_path), "--generation", gen],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            raise RuntimeError(f"labd init failed: {res.stderr}")
 
     token = secrets.token_urlsafe(36)
     token_path = root / "token"
@@ -412,32 +753,40 @@ def cmd_init(args: argparse.Namespace) -> dict[str, Any]:
     os.chmod(key_path, 0o600)
     (root / "operator_key.pub").write_text(_b64url_encode(pub_raw) + "\n", encoding="utf-8")
 
-    _tiny, encode_split, generate_split, release_document, capture_release = _lazy_tiny_deps()
-    tiny_work = root / "tiny-work"
-    tiny_work.mkdir(mode=0o700, exist_ok=True)
-    tiny_rel = release_document(capture_release())
-    tiny_cfg = {
-        "schema_version": 1,
-        "source_root": str(Path(__file__).resolve().parents[1]),
-        "work_root": str(tiny_work),
-        "release": tiny_rel,
-    }
-    tiny_cfg_path = root / "tiny-config.json"
-    tiny_cfg_path.write_bytes(canonical_json(tiny_cfg))
-    os.chmod(tiny_cfg_path, 0o600)
-
-    port = args.port or _pick_free_loopback_port()
-    listen_url = f"http://127.0.0.1:{port}"
-
     seed_info = json.loads((TINY_SEED_DIR / "binding_0.json").read_bytes())
+    seed_ckpt_bytes = (TINY_SEED_DIR / "checkpoint_0.pt").read_bytes()
+
+    if use_embedded:
+        tiny_rel_sha = sha256_hex(seed_ckpt_bytes)
+        listen_url = "sqlite+embedded://local"
+    else:
+        assert tiny_deps is not None
+        _tiny, encode_split, generate_split, release_document, capture_release = tiny_deps
+        tiny_work = root / "tiny-work"
+        tiny_work.mkdir(mode=0o700, exist_ok=True)
+        tiny_rel = release_document(capture_release())
+        tiny_rel_sha = tiny_rel["release_sha256"]
+        tiny_cfg = {
+            "schema_version": 1,
+            "source_root": str(Path(__file__).resolve().parents[1]),
+            "work_root": str(tiny_work),
+            "release": tiny_rel,
+        }
+        tiny_cfg_path = root / "tiny-config.json"
+        tiny_cfg_path.write_bytes(canonical_json(tiny_cfg))
+        os.chmod(tiny_cfg_path, 0o600)
+        port = args.port or _pick_free_loopback_port()
+        listen_url = f"http://127.0.0.1:{port}"
+
     meta = {
         "schema": "onesesh.workspace/v1",
         "mode": "local_zero_idle",
+        "backend_mode": "embedded_sqlite" if use_embedded else "labd_daemon",
         "generation": gen,
         "listen_url": listen_url,
-        "labd_binary_path": str(labd_bin),
+        "labd_binary_path": str(labd_bin) if labd_bin is not None else None,
         "labd_binary_sha256": labd_sha,
-        "tiny_release_sha256": tiny_rel["release_sha256"],
+        "tiny_release_sha256": tiny_rel_sha,
         "operator_profile_name": op_cfg.workspace_name,
         "signer_public_key": _b64url_encode(pub_raw),
         "session_id": "main",
@@ -485,21 +834,24 @@ def cmd_init(args: argparse.Namespace) -> dict[str, Any]:
         ["budget:main"],
     )
 
-    # Retain clean-room Tiny parent checkpoint_0.pt + train/dev splits in CAS
-    seed_ckpt_bytes = (TINY_SEED_DIR / "checkpoint_0.pt").read_bytes()
+    # Retain clean-room Tiny parent checkpoint_0.pt (+ train/dev splits if torch/numpy installed)
     ws.retain_blob(seed_ckpt_bytes)
-    train_split = generate_split("train")
-    train_blob = encode_split(train_split)
-    dev_split = generate_split("dev")
-    dev_blob = encode_split(dev_split)
-    ws.meta["splits"] = {
-        "train": {"identity": train_split.identity, "sha256": ws.retain_blob(train_blob), "size_bytes": len(train_blob)},
-        "dev": {"identity": dev_split.identity, "sha256": ws.retain_blob(dev_blob), "size_bytes": len(dev_blob)},
-    }
+    if not use_embedded and tiny_deps is not None:
+        _tiny, encode_split, generate_split, _rd, _cr = tiny_deps
+        train_split = generate_split("train")
+        train_blob = encode_split(train_split)
+        dev_split = generate_split("dev")
+        dev_blob = encode_split(dev_split)
+        ws.meta["splits"] = {
+            "train": {"identity": train_split.identity, "sha256": ws.retain_blob(train_blob), "size_bytes": len(train_blob)},
+            "dev": {"identity": dev_split.identity, "sha256": ws.retain_blob(dev_blob), "size_bytes": len(dev_blob)},
+        }
+    else:
+        ws.meta["splits"] = {}
 
     # Enroll both `local-tiny-cpu-v1` and `catechism-qwen25-7b-l4-v1` via `profile.enroll`
     for spec in (
-        _local_tiny_profile_spec(tiny_rel["release_sha256"]),
+        _local_tiny_profile_spec(tiny_rel_sha),
         default_qwen25_l4_profile_spec("catechism-qwen25-7b-l4-v1"),
     ):
         p_sha = sha256_hex(canonical_v2_bytes(spec))
@@ -537,8 +889,11 @@ def cmd_status(args: argparse.Namespace) -> dict[str, Any]:
     root = Path(args.root).resolve()
     t0 = time.monotonic()
     ws = WorkspaceContext(root)
-    labd_bin = Path(ws.meta["labd_binary_path"])
-    current_bin_sha = sha256_hex(labd_bin.read_bytes())
+    if ws.is_embedded or not ws.meta.get("labd_binary_path"):
+        current_bin_sha = ws.meta["labd_binary_sha256"]
+    else:
+        labd_bin = Path(ws.meta["labd_binary_path"])
+        current_bin_sha = sha256_hex(labd_bin.read_bytes())
     info = ws.client().info()
     budget = ws.entity_data("budget:main")
     profiles = []
@@ -1305,11 +1660,14 @@ def cmd_calibrate(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def cmd_reopen(args: argparse.Namespace) -> dict[str, Any]:
-    """Verify an exported `<episode>.crux/` capsule offline and initialize a fresh
-    second-operator continuation workspace anchored to its verified parent head."""
+    """Verify an exported `<episode>.crux/` capsule (or `.crux.tar.gz` / `.bundle.json`)
+    offline and initialize a fresh second-operator continuation workspace anchored to its
+    verified parent head."""
     t0 = time.monotonic()
-    capsule_dir = Path(args.capsule).resolve()
-    verified = verify_capsule(capsule_dir, trusted_pubkeys=args.pubkeys)
+    with open_crux_capsule_dir(args.capsule) as (capsule_dir, _fmt):
+        verified = verify_capsule(capsule_dir, trusted_pubkeys=args.pubkeys)
+        parent_manifest_bytes = (capsule_dir / "manifest.json").read_bytes()
+        parent_metrics_bytes = (capsule_dir / "packs" / "metrics_manifest.json").read_bytes()
 
     init_ns = argparse.Namespace(
         root=args.root,
@@ -1325,8 +1683,6 @@ def cmd_reopen(args: argparse.Namespace) -> dict[str, Any]:
     ws = WorkspaceContext(root)
 
     # Anchor the reopened parent capsule digest & metrics inside the new ledger
-    parent_manifest_bytes = (capsule_dir / "manifest.json").read_bytes()
-    parent_metrics_bytes = (capsule_dir / "packs" / "metrics_manifest.json").read_bytes()
     pm_sha = ws.retain_blob(parent_manifest_bytes)
     pmet_sha = ws.retain_blob(parent_metrics_bytes)
 
@@ -1599,15 +1955,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_raud.add_argument("--pub-pem", default=None, help="Path to rekor_p256_key.pub.pem")
     p_raud.add_argument("--online", action="store_true", help="Query rekor.sigstore.dev/api/v1/index/retrieve for global attempt count")
 
-    p_ver = sub.add_parser("verify", help="Verify an <episode>.crux/ capsule completely offline")
-    p_ver.add_argument("capsule")
-    p_ver.add_argument("--pubkey", action="append", dest="pubkeys")
-    p_ver.add_argument("--require-tsa", action="store_true")
-    p_ver.add_argument("--require-rekor", action="store_true")
+    p_ver = sub.add_parser(
+        "verify",
+        help="Verify a .crux/ directory, .crux.tar.gz archive, .bundle.json bundle, or signed cruxia .crux.json receipt offline",
+    )
+    p_ver.add_argument("capsule", help="Path to <episode>.crux/, .crux.tar.gz, .bundle.json, or signed .crux.json receipt")
+    p_ver.add_argument("--pubkey", action="append", dest="pubkeys", help="Explicitly pin trusted Ed25519 signer public key(s)")
+    p_ver.add_argument("--require-tsa", action="store_true", help="Require verified RFC-3161 RSA-4096 timestamp witness")
+    p_ver.add_argument("--require-rekor", action="store_true", help="Require verified Sigstore Rekor Merkle inclusion witness")
+    p_ver.add_argument("--require-prereg-rekor", action="store_true", help="Require dual prediction + head Sigstore Rekor witnesses")
+    p_ver.add_argument("--require-cruxia-pin", action="store_true", help="Require signer to match the pinned Cruxia signer registry")
+    p_ver.add_argument("--trusted-tsa-cert", action="append", dest="trusted_tsa_certs", help="Explicit PEM/DER X.509 TSA trust anchor")
+    p_ver.add_argument("--allow-unpinned-tsa", action="store_true", help="Allow unpinned self-bundled TSA certificates in witnesses/PINS.json")
 
-    p_ask = sub.add_parser("ask", help="Query a .crux capsule or belief-state snapshot via CruxHybridRouter")
-    p_ask.add_argument("source", help="Path to <episode>.crux/ directory or belief-state JSON")
-    p_ask.add_argument("--query", required=True, help="Natural-language or structured query")
+    p_ask = sub.add_parser("ask", help="Query a .crux capsule, archive, bundle, or belief-state snapshot via CruxHybridRouter")
+    p_ask.add_argument("source", help="Path to <episode>.crux/ directory, .crux.tar.gz, .bundle.json, or belief-state JSON")
+    p_ask.add_argument("query_pos", nargs="?", default=None, metavar="query", help="Natural-language or structured query")
+    p_ask.add_argument("--query", "-q", dest="query_opt", default=None, help="Natural-language or structured query")
 
     p_stu = sub.add_parser("studio", help="Open local 127.0.0.1 Buto-style .crux timeline scrubber studio")
     p_stu.add_argument("target", help="Path to <episode>.crux/ directory or gallery folder")
@@ -1620,12 +1984,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_col_aud.add_argument("capsule")
     p_col_aud.add_argument("--no-require-tsa", action="store_true")
     p_col_aud.add_argument("--require-rekor", action="store_true")
+    p_col_aud.add_argument("--pubkey", action="append", dest="pubkeys", help="Explicitly pin trusted Ed25519 signer public key(s)")
+    p_col_aud.add_argument("--allow-unpinned-signer", action="store_true", help="Allow unpinned local signer keys in offline test registries")
+    p_col_aud.add_argument("--trusted-tsa-cert", action="append", dest="trusted_tsa_certs", help="Explicit PEM/DER X.509 TSA trust anchor")
+    p_col_aud.add_argument("--allow-unpinned-tsa", action="store_true", help="Allow unpinned self-bundled TSA certificates")
     p_col_ing = col_sub.add_parser("ingest", help="Ingest passing .crux capsule(s) into a local Collexiv registry")
     p_col_ing.add_argument("target")
     p_col_ing.add_argument("--registry", required=True)
     p_col_ing.add_argument("--no-require-tsa", action="store_true")
     p_col_ing.add_argument("--require-rekor", action="store_true")
     p_col_ing.add_argument("--copy", action="store_true")
+    p_col_ing.add_argument("--pubkey", action="append", dest="pubkeys")
+    p_col_ing.add_argument("--allow-unpinned-signer", action="store_true")
+    p_col_ing.add_argument("--trusted-tsa-cert", action="append", dest="trusted_tsa_certs")
+    p_col_ing.add_argument("--allow-unpinned-tsa", action="store_true")
     p_col_bld = col_sub.add_parser("build-site", help="Rebuild static REGISTRY_DOSSIER.md and index.html")
     p_col_bld.add_argument("--registry", required=True)
     p_col_rel = col_sub.add_parser("relay-verify", help="Zero-Trust PR verification (Gates C1-C6) & $1-capped Modal GPU replication")
@@ -1633,6 +2005,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_col_rel.add_argument("--relay-state", required=True, help="Directory tracking $250 pool accounting & counter-receipts")
     p_col_rel.add_argument("--no-require-tsa", action="store_true")
     p_col_rel.add_argument("--require-rekor", action="store_true")
+    p_col_rel.add_argument("--pubkey", action="append", dest="pubkeys")
+    p_col_rel.add_argument("--allow-unpinned-signer", action="store_true")
     p_col_rel.add_argument("--replicate-gpu", action="store_true", help="Run airgapped Modal GPU replication and mint INDEPENDENTLY_REPLICATED ER1 receipt")
 
     p_cld = sub.add_parser("collide", help="Double-Crux adversarial hypothesis collider (propose | cosign | settle)")
@@ -1668,10 +2042,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_pull.add_argument("--out-dir", default=".1sesh/capsules", help="Destination directory for verified capsules")
     p_pull.add_argument("--registry-url", default="https://cruxia.ai/crux", help="Base URL for slug resolution")
     p_pull.add_argument("--no-require-tsa", action="store_true")
+    p_pull.add_argument("--pubkey", action="append", dest="pubkeys")
+    p_pull.add_argument("--allow-unpinned-signer", action="store_true")
+    p_pull.add_argument("--trusted-tsa-cert", action="append", dest="trusted_tsa_certs")
+    p_pull.add_argument("--allow-unpinned-tsa", action="store_true")
 
     p_mcp = sub.add_parser("mcp", help="Run stdio JSON-RPC 2.0 MCP server for IDE cloaking (Claude, Cursor, Codex, Antigravity)")
     p_mcp.add_argument("--capsule-dir", default=".1sesh/capsules", help="Directory storing verified .crux capsules")
     p_mcp.add_argument("--registry-url", default="https://cruxia.ai/crux", help="Base URL for crux_pull slug resolution")
+    p_mcp.add_argument("--pubkey", action="append", dest="pubkeys")
+    p_mcp.add_argument("--allow-unpinned-signer", action="store_true")
 
     p_clk = sub.add_parser("cloak", help="Write universal IDE Cloak config (.mcp.json + SKILL.md) pairing sagrada-mcp and 1sesh mcp")
     p_clk.add_argument("--out", default=".", help="Target repository directory")
@@ -1689,6 +2069,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_stop = sub.add_parser("stop", help="Gracefully stop the workspace's local labd daemon")
     p_stop.add_argument("--root", required=True)
+
+    try:
+        from .peacock_fleet.cli import register_peacock_subparser
+
+        register_peacock_subparser(sub)
+    except ImportError:
+        pass
     return p
 
 
@@ -1721,17 +2108,29 @@ def main(argv: list[str] | None = None) -> int:
         elif args.verb == "rekor-audit":
             out = cmd_rekor_audit(args)
         elif args.verb == "verify":
-            out = verify_capsule(
-                args.capsule,
-                trusted_pubkeys=args.pubkeys,
-                require_tsa=args.require_tsa,
-                require_rekor=args.require_rekor,
-            )
+            with forbid_network_in_current_thread("1sesh verify forbids network access!"):
+                out = verify_capsule(
+                    args.capsule,
+                    trusted_pubkeys=args.pubkeys,
+                    require_tsa=args.require_tsa,
+                    require_rekor=args.require_rekor,
+                    require_prereg_rekor=args.require_prereg_rekor,
+                    require_cruxia_pin=args.require_cruxia_pin,
+                    trusted_tsa_certs=args.trusted_tsa_certs,
+                    allow_unpinned_tsa=args.allow_unpinned_tsa,
+                )
         elif args.verb == "ask":
             from .onesesh_crux_router import CruxHybridRouter
 
+            q_pos = getattr(args, "query_pos", None)
+            q_opt = getattr(args, "query_opt", None)
+            if q_pos is not None and q_opt is not None and q_pos != q_opt:
+                parser.error("Conflicting positional query and --query; provide only one")
+            effective_query = q_opt if q_opt is not None else q_pos
+            if not effective_query:
+                parser.error("the following arguments are required: query (positional or --query)")
             router = CruxHybridRouter(args.source)
-            out = {"ok": True, **router.route_and_answer(args.query)}
+            out = {"ok": True, **router.route_and_answer(effective_query)}
         elif args.verb == "studio":
             from .onesesh_studio import build_capsule_timeline_dossier, create_studio_server, discover_capsules
 
@@ -1776,6 +2175,10 @@ def main(argv: list[str] | None = None) -> int:
                     args.capsule,
                     require_tsa=not args.no_require_tsa,
                     require_rekor=args.require_rekor,
+                    trusted_pubkeys=args.pubkeys,
+                    allow_unpinned_signer=args.allow_unpinned_signer,
+                    trusted_tsa_certs=args.trusted_tsa_certs,
+                    allow_unpinned_tsa=args.allow_unpinned_tsa,
                 )
             elif args.collexiv_action == "ingest":
                 out = ingest_into_collexiv_registry(
@@ -1784,6 +2187,10 @@ def main(argv: list[str] | None = None) -> int:
                     require_tsa=not args.no_require_tsa,
                     require_rekor=args.require_rekor,
                     copy_capsules=args.copy,
+                    trusted_pubkeys=args.pubkeys,
+                    allow_unpinned_signer=args.allow_unpinned_signer,
+                    trusted_tsa_certs=args.trusted_tsa_certs,
+                    allow_unpinned_tsa=args.allow_unpinned_tsa,
                 )
             elif args.collexiv_action == "build-site":
                 out = build_collexiv_static_site(args.registry)
@@ -1795,6 +2202,8 @@ def main(argv: list[str] | None = None) -> int:
                     relay_state_dir=args.relay_state,
                     require_tsa=not args.no_require_tsa,
                     require_rekor=args.require_rekor,
+                    trusted_pubkeys=args.pubkeys,
+                    allow_unpinned_signer=args.allow_unpinned_signer,
                     run_gpu_replication=args.replicate_gpu,
                 )
             else:
@@ -1853,6 +2262,10 @@ def main(argv: list[str] | None = None) -> int:
                 out_dir=args.out_dir,
                 registry_base_url=args.registry_url,
                 require_tsa=not args.no_require_tsa,
+                trusted_pubkeys=args.pubkeys,
+                allow_unpinned_signer=args.allow_unpinned_signer,
+                trusted_tsa_certs=args.trusted_tsa_certs,
+                allow_unpinned_tsa=args.allow_unpinned_tsa,
             )
         elif args.verb == "mcp":
             from .onesesh_pull_and_mcp import run_mcp_stdio_server
@@ -1860,6 +2273,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_mcp_stdio_server(
                 capsule_dir=args.capsule_dir,
                 registry_base_url=args.registry_url,
+                trusted_pubkeys=args.pubkeys,
+                allow_unpinned_signer=args.allow_unpinned_signer,
             )
         elif args.verb == "cloak":
             from .onesesh_pull_and_mcp import write_ide_cloak_bundle
@@ -1881,6 +2296,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.verb == "stop":
             ws = WorkspaceContext(Path(args.root))
             out = {"ok": True, "stopped": ws.stop_daemon()}
+        elif args.verb == "peacock":
+            from .peacock_fleet.cli import dispatch_peacock_cli
+
+            out = dispatch_peacock_cli(args)
         else:
             raise ValueError(f"Unsupported verb: {args.verb}")
     except CapsuleVerificationError as exc:

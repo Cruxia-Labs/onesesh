@@ -1,0 +1,12 @@
+include LICENSE
+include README.md
+include QUICKSTART.md
+include pyproject.toml
+recursive-include tests *.py *.json
+prune rust
+prune ui
+prune scripts
+prune .github
+exclude ACCEPTANCE.md DEFERRED.md .gitignore
+recursive-exclude src/research_lab *.md
+global-exclude __pycache__ *.py[cod] .DS_Store

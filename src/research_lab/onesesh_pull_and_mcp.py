@@ -23,11 +23,11 @@ import shutil
 import sys
 import tarfile
 import tempfile
-from typing import Any, BinaryIO, TextIO
+from typing import Any, BinaryIO, Iterable, TextIO
 import urllib.request
 
 from .collexiv_node import audit_capsule_for_collexiv
-from .onesesh_crux_capsule import CapsuleVerificationError
+from .onesesh_crux_capsule import CapsuleVerificationError, extract_crux_tarball_safe
 from .onesesh_crux_router import CruxHybridRouter
 from .onesesh_studio import discover_capsules
 
@@ -86,50 +86,9 @@ def _resolve_pull_source(ref: str, registry_base_url: str) -> tuple[str, str]:
 
 def safe_extract_crux_tarball(tar_bytes: bytes, dest_dir: Path) -> Path:
     """Safely extract a `.crux.tar.gz` byte payload into `dest_dir`, refusing
-    path traversal (`..`), absolute paths, symlinks, hardlinks, devices, or FIFOs."""
-    dest_resolved = dest_dir.resolve()
-    with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:gz") as tf:
-        members = tf.getmembers()
-        if not members:
-            raise CapsuleVerificationError("Empty .crux archive")
-        if len(members) > 4096:
-            raise CapsuleVerificationError("Archive exceeds maximum member count (4096)")
-        total_bytes = 0
-        for m in members:
-            name = m.name
-            if not name or name.startswith("/") or "\\" in name:
-                raise CapsuleVerificationError(f"Unsafe archive path rejected: {name!r}")
-            parts = Path(name).parts
-            if any(pt in ("..", "") for pt in parts):
-                raise CapsuleVerificationError(f"Path traversal in archive rejected: {name!r}")
-            if m.issym() or m.islnk() or m.ischr() or m.isblk() or m.isfifo() or m.isdev():
-                raise CapsuleVerificationError(f"Non-regular tar entry rejected: {name!r}")
-            if not (m.isdir() or m.isreg()):
-                raise CapsuleVerificationError(f"Unsupported tar entry type rejected: {name!r}")
-            total_bytes += max(0, int(m.size))
-            if total_bytes > 250 * 1024 * 1024:
-                raise CapsuleVerificationError("Archive exceeds 250 MiB uncompressed safety ceiling")
-            target = (dest_resolved / name).resolve()
-            if target != dest_resolved and dest_resolved not in target.parents:
-                raise CapsuleVerificationError(f"Archive path escapes staging root: {name!r}")
-
-        for m in members:
-            target = (dest_resolved / m.name).resolve()
-            if m.isdir():
-                target.mkdir(parents=True, exist_ok=True)
-            elif m.isreg():
-                target.parent.mkdir(parents=True, exist_ok=True)
-                extracted = tf.extractfile(m)
-                if extracted is None:
-                    raise CapsuleVerificationError(f"Failed reading archive member: {m.name!r}")
-                target.write_bytes(extracted.read())
-
-    found = discover_capsules(dest_resolved)
-    if (dest_resolved / "manifest.json").is_file():
-        return dest_resolved
-    if len(found) == 1:
-        return found[0]
-    raise CapsuleVerificationError("Archive did not contain a single valid <episode>.crux/ root")
+    path traversal (`..`), absolute paths, symlinks, hardlinks, devices, FIFOs,
+    or duplicate tar archive members."""
+    return extract_crux_tarball_safe(tar_bytes, dest_dir)
 
 
 def pack_crux_tarball_deterministic(capsule_dir: str | Path, out_tar_gz: str | Path) -> dict[str, Any]:
@@ -181,6 +140,10 @@ def pull_crux_capsule(
     out_dir: str | Path = ".1sesh/capsules",
     registry_base_url: str = DEFAULT_REGISTRY_BASE_URL,
     require_tsa: bool = True,
+    trusted_pubkeys: Iterable[str] | None = None,
+    allow_unpinned_signer: bool = False,
+    trusted_tsa_certs: Iterable[str | Path | bytes] | None = None,
+    allow_unpinned_tsa: bool = False,
 ) -> dict[str, Any]:
     """Fetch a `.crux` capsule archive or directory, verify all socket-blocked
     `Collexiv` Gates `C1..C4` in an isolated staging folder, and install into `out_dir`."""
@@ -205,8 +168,15 @@ def pull_crux_capsule(
                 tar_bytes = resp.read()
             staged_cap = safe_extract_crux_tarball(tar_bytes, staging_root)
 
-        # Fail-closed offline Collexiv 4-gate verification BEFORE placing into out_dir!
-        audit = audit_capsule_for_collexiv(staged_cap, require_tsa=require_tsa)
+        # Fail-closed offline Collexiv verification BEFORE placing into out_dir!
+        audit = audit_capsule_for_collexiv(
+            staged_cap,
+            require_tsa=require_tsa,
+            trusted_pubkeys=trusted_pubkeys,
+            allow_unpinned_signer=allow_unpinned_signer,
+            trusted_tsa_certs=trusted_tsa_certs,
+            allow_unpinned_tsa=allow_unpinned_tsa,
+        )
         if not audit["ok"]:
             raise CapsuleVerificationError(
                 f"Pulled capsule failed offline Collexiv verification: {'; '.join(audit['reasons'])}"
@@ -366,9 +336,13 @@ class OneseshMcpServer:
         capsule_dir: str | Path = ".1sesh/capsules",
         *,
         registry_base_url: str = DEFAULT_REGISTRY_BASE_URL,
+        trusted_pubkeys: Iterable[str] | None = None,
+        allow_unpinned_signer: bool = False,
     ) -> None:
         self.capsule_dir = Path(capsule_dir).resolve()
         self.registry_base_url = registry_base_url
+        self.trusted_pubkeys = list(trusted_pubkeys) if trusted_pubkeys is not None else None
+        self.allow_unpinned_signer = allow_unpinned_signer
 
     def _resolve_local_capsule(self, ref: str) -> Path:
         p = Path(ref)
@@ -395,10 +369,17 @@ class OneseshMcpServer:
                 out_dir=self.capsule_dir,
                 registry_base_url=self.registry_base_url,
                 require_tsa=bool(arguments.get("require_tsa", True)),
+                trusted_pubkeys=self.trusted_pubkeys,
+                allow_unpinned_signer=self.allow_unpinned_signer,
             )
         if name == "crux_verify":
             cpath = self._resolve_local_capsule(str(arguments["capsule"]))
-            return audit_capsule_for_collexiv(cpath, require_tsa=bool(arguments.get("require_tsa", True)))
+            return audit_capsule_for_collexiv(
+                cpath,
+                require_tsa=bool(arguments.get("require_tsa", True)),
+                trusted_pubkeys=self.trusted_pubkeys,
+                allow_unpinned_signer=self.allow_unpinned_signer,
+            )
         if name == "crux_ask":
             cpath = self._resolve_local_capsule(str(arguments["capsule"]))
             router = CruxHybridRouter(cpath)
@@ -486,11 +467,18 @@ def run_mcp_stdio_server(
     capsule_dir: str | Path = ".1sesh/capsules",
     *,
     registry_base_url: str = DEFAULT_REGISTRY_BASE_URL,
+    trusted_pubkeys: Iterable[str] | None = None,
+    allow_unpinned_signer: bool = False,
     instream: BinaryIO | None = None,
     outstream: TextIO | None = None,
 ) -> int:
     """Serve MCP over stdio (auto-detecting newline-delimited JSON-RPC vs Content-Length headers)."""
-    srv = OneseshMcpServer(capsule_dir=capsule_dir, registry_base_url=registry_base_url)
+    srv = OneseshMcpServer(
+        capsule_dir=capsule_dir,
+        registry_base_url=registry_base_url,
+        trusted_pubkeys=trusted_pubkeys,
+        allow_unpinned_signer=allow_unpinned_signer,
+    )
     raw_in = instream if instream is not None else sys.stdin.buffer
     out = outstream if outstream is not None else sys.stdout
 

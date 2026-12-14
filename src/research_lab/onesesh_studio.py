@@ -37,11 +37,8 @@ def build_capsule_timeline_dossier(capsule_dir: str | Path) -> dict[str, Any]:
     """Verify `<episode>.crux/` with sockets blocked and build an event-by-event `1..N` scrubber model."""
     cpath = Path(capsule_dir).resolve()
     manifest = json.loads((cpath / "manifest.json").read_text(encoding="utf-8"))
-    receipt = json.loads((cpath / "receipts" / "capsule.er1.json").read_text(encoding="utf-8"))
-    pub = receipt["signature"]["public_key"]
-
     with forbid_network_in_current_thread("network forbidden during offline verify!"):
-        verification = verify_capsule(cpath, trusted_pubkeys=[pub], require_tsa=False)
+        verification = verify_capsule(cpath, require_tsa=False)
 
     events = []
     ev_file = cpath / "events" / "events.jsonl"

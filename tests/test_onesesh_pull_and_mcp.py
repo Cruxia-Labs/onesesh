@@ -39,13 +39,24 @@ def test_deterministic_pack_and_pull_roundtrip_plus_tamper_refusal(tmp_path: Pat
     r2 = pack_crux_tarball_deterministic(cap, tar2)
     assert r1["sha256"] == r2["sha256"], "Deterministic .crux.tar.gz packing must be byte-identical"
 
-    # Pull via file:// registry base URL + slug
+    # Stranger-signed capsule MUST fail closed without trusted_pubkeys!
     pulled_dir = tmp_path / "pulled"
+    cap_pub = json.loads((cap / "manifest.json").read_text(encoding="utf-8"))["signer_public_key"]
+    with pytest.raises(CapsuleVerificationError, match="failed offline Collexiv verification"):
+        pull_crux_capsule(
+            "demo-pull",
+            out_dir=pulled_dir,
+            registry_base_url=tar1.parent.as_uri(),
+            require_tsa=False,
+        )
+
+    # Pull via file:// registry base URL + slug with operator's pinned trusted_pubkeys
     res = pull_crux_capsule(
         "demo-pull",
         out_dir=pulled_dir,
         registry_base_url=tar1.parent.as_uri(),
         require_tsa=False,
+        trusted_pubkeys=[cap_pub],
     )
     assert res["ok"] is True
     assert res["verdict"] == "PEER_VERIFIED"
@@ -70,6 +81,7 @@ def test_deterministic_pack_and_pull_roundtrip_plus_tamper_refusal(tmp_path: Pat
             out_dir=clean_dest,
             registry_base_url=bad_tar.parent.as_uri(),
             require_tsa=False,
+            trusted_pubkeys=[cap_pub],
         )
     assert not (clean_dest / "forged.crux").exists()
 
@@ -99,6 +111,7 @@ def test_tar_slip_and_symlink_refusal(tmp_path: Path) -> None:
 
 def test_mcp_server_and_ide_cloak_end_to_end(tmp_path: Path) -> None:
     cap = _build_minimal_verified_capsule(tmp_path)
+    cap_pub = json.loads((cap / "manifest.json").read_text(encoding="utf-8"))["signer_public_key"]
     reg_dir = tmp_path / "reg"
     pack_crux_tarball_deterministic(cap, reg_dir / "demo-pull.crux.tar.gz")
 
@@ -136,6 +149,7 @@ def test_mcp_server_and_ide_cloak_end_to_end(tmp_path: Path) -> None:
         run_mcp_stdio_server(
             capsule_dir=cap_cache,
             registry_base_url=reg_dir.as_uri(),
+            trusted_pubkeys=[cap_pub],
             instream=io.BytesIO(in_bytes),
             outstream=out_buf,
         )
