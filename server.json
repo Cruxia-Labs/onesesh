@@ -1,20 +1,31 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.onesesh/onesesh",
-  "description": "Signed .crux v2 skill verifier & 0.5 ms causal memory MCP runtime (Ed25519 + DigiCert RFC-3161 + Sigstore Rekor).",
+  "description": "Signed, socket-verified .crux v2 skill provenance & 0.5 ms causal memory for MCP (Ed25519 + Rekor).",
+  "title": "onesesh (1sesh mcp) — Signed, Non-Rug-Pullable .crux Memory & Skill Verification",
   "repository": {
     "url": "https://github.com/Cruxia-Labs/onesesh",
     "source": "github"
   },
   "version": "0.1.5",
+  "websiteUrl": "https://onesesh.ai",
   "packages": [
     {
       "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
       "identifier": "onesesh",
       "version": "0.1.5",
+      "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
       },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--from",
+          "value": "onesesh"
+        }
+      ],
       "packageArguments": [
         {
           "type": "positional",
