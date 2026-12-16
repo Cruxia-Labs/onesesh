@@ -400,7 +400,7 @@ td .entity-button {
   margin-bottom: 8px;
 }
 .lineage-label {
-  font-size: 10px;
+  font-size: 12px;
   color: #526177;
   margin: 3px 8px 0;
   overflow-wrap: anywhere;
@@ -423,7 +423,7 @@ td .entity-button {
   overflow: hidden;
 }
 .reassessment {
-  font-size: 10px;
+  font-size: 12px;
   color: #80520f;
   margin-left: 8px;
 }
@@ -587,7 +587,7 @@ dd {
 .source-meta {
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 12px;
   color: #526177;
   margin-top: 12px;
   font-variant-numeric: tabular-nums;
