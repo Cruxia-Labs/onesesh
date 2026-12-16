@@ -6,7 +6,7 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-111111?style=flat-square)](https://github.com/Cruxia-Labs/onesesh/blob/main/LICENSE)
 [![Verify: Offline](https://img.shields.io/badge/Verify-Socket_Blocked-111111?style=flat-square)](https://cruxfile.org/)
 
-`1sesh` is a local-first cryptographic `.crux` (`CANON_VERSION = 2`) capsule verifier, `0.5 ms` causal memory MCP runtime (`1sesh mcp`), and personal verifiable research laboratory with `$0/month` idle local operation and burst-to-zero Modal GPU workers.
+`1sesh` is a local-first cryptographic `.crux` v2 capsule verifier, `0.5 ms` causal memory MCP runtime (`1sesh mcp`), and local verifiable research workspace with `$0/month` idle operation and optional burst-to-zero Modal GPU workers.
 
 ## 0. 30-Second MCP & Offline Capsule Verification (`0` Accounts · `0` Telemetry)
 

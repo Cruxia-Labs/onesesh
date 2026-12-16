@@ -34,7 +34,7 @@ export function CruxCapsuleScrubberPanel() {
 
   return (
     <details className="rc-stack" aria-label="Crux capsule timeline scrubber">
-      <summary>Buto · .crux capsule timeline scrubber (CANON_VERSION = 2)</summary>
+      <summary>Buto · .crux v2 capsule timeline scrubber</summary>
       <p className="rc-muted">
         Paste output from <code>1sesh studio &lt;episode&gt;.crux --dump-json</code> to scrub event-by-event belief state
         and audit <code>HONESTY.md</code> <code>mind/</code>-exclusion offline. Read-only; grants zero execution permission.
