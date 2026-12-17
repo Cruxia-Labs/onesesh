@@ -2057,6 +2057,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_clk.add_argument("--out", default=".", help="Target repository directory")
     p_clk.add_argument("--capsule-dir", default=".1sesh/capsules", help="Capsule cache directory")
 
+    from .cloak_gate import register_cloak_gate_subparser
+    register_cloak_gate_subparser(sub)
+
     p_dist = sub.add_parser("distill-repo", help="Compile a local Git repo or GitHub owner/repo into a portable <repo>.crux brain")
     p_dist.add_argument("source", help="Local Git directory, GitHub owner/repo slug, or HTTPS git URL")
     p_dist.add_argument("--out", required=True, help="Destination <repo>.crux directory")
@@ -2280,6 +2283,10 @@ def main(argv: list[str] | None = None) -> int:
             from .onesesh_pull_and_mcp import write_ide_cloak_bundle
 
             out = write_ide_cloak_bundle(args.out, capsule_dir=args.capsule_dir)
+        elif args.verb == "cloak-gate":
+            from .cloak_gate import dispatch_cloak_gate_cli
+
+            out = dispatch_cloak_gate_cli(args)
         elif args.verb == "distill-repo":
             from .onesesh_distill_repo import distill_git_repository
 

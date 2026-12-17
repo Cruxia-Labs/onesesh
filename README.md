@@ -2,7 +2,7 @@
 
 <!-- mcp-name: ai.onesesh/onesesh -->
 
-[![PyPI](https://img.shields.io/badge/PyPI-onesesh_0.1.5-EB0F10?style=flat-square)](https://pypi.org/project/onesesh/)
+[![PyPI](https://img.shields.io/badge/PyPI-onesesh_0.1.6-EB0F10?style=flat-square)](https://pypi.org/project/onesesh/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-111111?style=flat-square)](LICENSE)
 [![MCP: stdio](https://img.shields.io/badge/MCP-ai.onesesh%2Fonesesh-111111?style=flat-square)](server.json)
 [![Verify: Offline](https://img.shields.io/badge/Verify-Socket_Blocked-111111?style=flat-square)](https://cruxfile.org/)
@@ -23,7 +23,10 @@ uvx --from onesesh 1sesh pull exp-p2
 # 3. Query active claims and retracted dead ends locally (~0.5 ms)
 uvx --from onesesh 1sesh ask .1sesh/capsules/exp-p2.crux "What is the current status?"
 
-# 4. Verify any .crux.tar.gz archive, .bundle.json, or `cruxia` CLI receipt offline
+# 4. Gate candidate Python patches against retracted AST tombstones
+uvx --from onesesh 1sesh cloak-gate check patch.py --tombstones tombstones.json
+
+# 5. Verify any .crux.tar.gz archive, .bundle.json, or `cruxia` CLI receipt offline
 uvx --from onesesh 1sesh verify capsule.crux.tar.gz --require-tsa --require-rekor
 ```
 

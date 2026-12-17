@@ -1,8 +1,8 @@
 <!-- mcp-name: ai.onesesh/onesesh -->
 
-# `1sesh` (`onesesh` v0.1.5) — Quickstart & Local Investigator Guide
+# `1sesh` (`onesesh` v0.1.6) — Quickstart & Local Investigator Guide
 
-[![PyPI](https://img.shields.io/badge/PyPI-onesesh_0.1.5-EB0F10?style=flat-square)](https://pypi.org/project/onesesh/)
+[![PyPI](https://img.shields.io/badge/PyPI-onesesh_0.1.6-EB0F10?style=flat-square)](https://pypi.org/project/onesesh/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-111111?style=flat-square)](https://github.com/Cruxia-Labs/onesesh/blob/main/LICENSE)
 [![Verify: Offline](https://img.shields.io/badge/Verify-Socket_Blocked-111111?style=flat-square)](https://cruxfile.org/)
 
